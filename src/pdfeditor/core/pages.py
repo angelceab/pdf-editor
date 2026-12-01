@@ -32,6 +32,21 @@ class RotatePage:
         doc[self.index].set_rotation(self._old)
 
 
+class RotatePages:
+    """Rotación de varias páginas en un solo paso de deshacer."""
+
+    def __init__(self, indexes: list[int], degrees: int) -> None:
+        self._cmds = [RotatePage(i, degrees) for i in sorted(set(indexes))]
+
+    def do(self, doc):
+        for c in self._cmds:
+            c.do(doc)
+
+    def undo(self, doc):
+        for c in reversed(self._cmds):
+            c.undo(doc)
+
+
 class DeletePages:
     def __init__(self, indexes: list[int]) -> None:
         self.indexes = sorted(set(indexes))

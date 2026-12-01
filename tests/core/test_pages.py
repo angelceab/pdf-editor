@@ -96,3 +96,11 @@ def test_history_chain_and_save(five, tmp_path):
     r = DocumentService(); r.open(str(out))
     assert r.page_count == 4 and r._doc[0].rotation == 180
     r.close()
+
+
+def test_rotate_pages_single_undo(five):
+    base = _sig(five)
+    five.rotate_pages([0, 2, 4], 90)
+    assert [p.rotation for p in five._doc] == [90, 0, 90, 0, 90]
+    assert five.undo() and _sig(five) == base and not five.can_undo
+    assert five.redo() and five._doc[4].rotation == 90

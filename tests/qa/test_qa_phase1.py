@@ -195,7 +195,6 @@ def test_protected_flow(pdf_protected, tmp_path):
     assert pymupdf.open(str(out)).page_count == n
 
 
-@pytest.mark.xfail(strict=True, reason="QA-001 (ALTO): save_as a otra ruta elimina el cifrado del original")
 def test_protected_copy_keeps_encryption(pdf_protected, tmp_path):
     svc = DocumentService()
     svc.open(str(pdf_protected), PDF_PASSWORD)
@@ -203,7 +202,8 @@ def test_protected_copy_keeps_encryption(pdf_protected, tmp_path):
     out = tmp_path / "p.pdf"
     svc.save_as(str(out))
     svc.close()
-    assert pymupdf.open(str(out)).is_encrypted
+    out_doc = pymupdf.open(str(out))
+    assert out_doc.needs_pass and out_doc.authenticate(PDF_PASSWORD)
 
 
 def test_protected_overwrite_keeps_encryption(pdf_protected, tmp_path):

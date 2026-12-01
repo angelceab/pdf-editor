@@ -29,6 +29,7 @@ class DocumentService:
         self._modified = False
         self.repaired = False
         self._history = History()
+        self._password: str | None = None
 
     # ---- ciclo de vida ------------------------------------------------
     def open(self, path: str, password: str | None = None) -> None:
@@ -42,7 +43,8 @@ class DocumentService:
         if doc.page_count == 0:
             doc.close()
             raise PdfOpenError("El PDF no contiene páginas legibles.")
-        if doc.needs_pass:
+        encrypted = bool(doc.needs_pass)
+        if encrypted:
             if not password or not doc.authenticate(password):
                 doc.close()
                 raise PdfPasswordRequired(
@@ -51,6 +53,7 @@ class DocumentService:
             self.close()
             self._doc, self._path = doc, p
             self._modified = False
+            self._password = password if encrypted else None
             self._history.clear()
             self.repaired = bool(doc.is_repaired)
 
@@ -59,7 +62,9 @@ class DocumentService:
             if self._doc is not None:
                 self._doc.close()
             self._doc, self._path, self._modified = None, None, False
+            self._password = None
             self._history.clear()
+            pymupdf.TOOLS.store_shrink(100)  # QA-002: liberar caché de MuPDF
 
     def _require(self) -> pymupdf.Document:
         if self._doc is None:
@@ -114,6 +119,11 @@ class DocumentService:
         if not 0 <= index < self.page_count:
             raise IndexError(index)
 
+    def rotate_pages(self, indexes: list[int], degrees: int) -> None:
+        for i in indexes:
+            self._check(i)
+        self._run(_pg.RotatePages(indexes, degrees))
+
     def rotate_page(self, index: int, degrees: int) -> None:
         self._check(index)
         self._run(_pg.RotatePage(index, degrees))
@@ -154,7 +164,13 @@ class DocumentService:
     def can_redo(self) -> bool:
         return self._history.can_redo
 
-    # ---- guardado ------------------------------------------------------
+    # ---- guardado
+    def _encrypt_opts(self) -> dict:
+        """QA-001: la copia de un PDF cifrado se vuelve a cifrar (AES-256)."""
+        if self._password is None:
+            return {}
+        return dict(encryption=pymupdf.PDF_ENCRYPT_AES_256, user_pw=self._password,
+                    owner_pw=self._password, permissions=self._doc.permissions)
     def save_as(self, path: str, overwrite: bool = False) -> None:
         with self._lock:
             doc = self._require()
@@ -167,7 +183,7 @@ class DocumentService:
                     doc.saveIncr()
                 else:
                     tmp = dst.with_suffix(dst.suffix + ".tmp")
-                    doc.save(str(tmp), garbage=0)
+                    doc.save(str(tmp), garbage=0, **self._encrypt_opts())
                     os.replace(tmp, dst)
             except Exception as exc:
                 raise PdfSaveError(f"No se pudo guardar: {exc}") from exc

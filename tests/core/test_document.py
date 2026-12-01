@@ -94,3 +94,12 @@ def test_no_document(svc):
     assert svc.page_count == 0
     with pytest.raises(NoDocumentError):
         svc.render_page(0, 1.0)
+
+
+def test_protected_copy_reencrypted(svc, pdf_protected, tmp_path):
+    import pymupdf
+    svc.open(str(pdf_protected), PDF_PASSWORD)
+    out = tmp_path / "c.pdf"
+    svc.save_as(str(out))
+    d = pymupdf.open(str(out))
+    assert d.needs_pass and d.authenticate(PDF_PASSWORD)
