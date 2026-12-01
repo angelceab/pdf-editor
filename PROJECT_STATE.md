@@ -1,6 +1,6 @@
 # PDF Editor — Estado del proyecto
 
-Fase actual: 1 (visor + gestión de páginas). Estado: PLANIFICADA, pendiente de aprobar D1.
+Fase actual: 1 (visor + gestión de páginas). Estado: EN CURSO. Tarea activa: T-001 (Nexus). Resto en espera secuencial.
 
 ## Roles
 - Atlas: arquitecto/coordinador (TASKS.json, este archivo, interfaces)
@@ -9,7 +9,7 @@ Fase actual: 1 (visor + gestión de páginas). Estado: PLANIFICADA, pendiente de
 - Iris: QA, pruebas y ejecutable portable (`tests/`, `build/` scripts)
 
 ## Stack
-Python 3.11, PySide6 (LGPL), pytest, PyInstaller (--onedir portable; onefile a evaluar en T-006).
+Python 3.11, PyMuPDF (AGPL), PySide6 (LGPL), pytest, PyInstaller (--onedir portable; onefile a evaluar en T-006).
 
 ## Arquitectura
 - `core/` no importa nada de `ui/`. La UI solo usa la API de `docs/INTERFACES.md`.
@@ -19,10 +19,12 @@ Python 3.11, PySide6 (LGPL), pytest, PyInstaller (--onedir portable; onefile a e
 - Nunca se sobrescribe el original por defecto (guardar = "Guardar como" salvo confirmación).
 
 ## Decisiones
-- D1 (PENDIENTE, Angel): librería PDF. PyMuPDF es la más completa (edición de texto, render, redacción) pero es AGPL: obliga a publicar el código o comprar licencia comercial a Artifex. Alternativa permisiva: pypdfium2 (render) + pikepdf (MPL, páginas/guardado), con edición de texto mucho más limitada. Recomendación: PyMuPDF si el producto es de uso interno u open source.
+- D1 (DECIDIDA 01/12/2026): motor PyMuPDF (fitz). Razón: única opción madura con edición real de texto/imágenes, render rápido y preservación del contenido no tocado. Implica licencia AGPL-3.0 para el editor: se distribuye gratis con su código fuente. Si en el futuro se quiere cerrar el código, hará falta licencia comercial de Artifex o migrar a pypdfium2+pikepdf.
+- D2: sin servicios de IA ni red dentro del editor.
+- D3: activación secuencial de agentes; solo una tarea activa salvo dependencia nula.
 
 ## Fase 1 — criterio de salida
 Abrir PDF, ver páginas con zoom y miniaturas, rotar/eliminar/insertar/reordenar páginas, deshacer/rehacer, guardar como; pruebas en verde; build portable que arranca en Windows sin Python.
 
 ## Bloqueos
-- D1 sin aprobar (afecta T-001 y T-003).
+- Ninguno.

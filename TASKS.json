@@ -1,35 +1,108 @@
 {
   "phase": 1,
   "tasks": [
-    {"id": "T-001", "agent": "Nexus", "status": "PENDIENTE",
-     "goal": "DocumentService: open/close/page_count/page_size/render_page/save_as/is_modified/has_signatures + errores",
-     "files": ["src/pdfeditor/core/document.py", "src/pdfeditor/core/errors.py", "tests/core/test_document.py", "requirements.txt"],
-     "depends": ["D1"],
-     "accept": "pytest tests/core/test_document.py en verde; abre PDF normal, protegido (pide contraseña) y dañado (error controlado); save_as no toca el original"},
-    {"id": "T-002", "agent": "Pixel", "status": "PENDIENTE",
-     "goal": "Ventana principal: toolbar, panel miniaturas, visor central con scroll y zoom, panel propiedades vacío, abrir archivo, indicador de página, tema claro/oscuro",
-     "files": ["src/pdfeditor/app.py", "src/pdfeditor/ui/main_window.py", "src/pdfeditor/ui/viewer.py", "src/pdfeditor/ui/themes/*", "tests/ui/test_main_window.py"],
-     "depends": ["docs/INTERFACES.md (puede usar un mock hasta T-001)"],
-     "accept": "Abre un PDF de 300+ páginas sin congelar la UI; solo renderiza páginas visibles; zoom 25–400%; test con pytest-qt en verde"},
-    {"id": "T-003", "agent": "Nexus", "status": "PENDIENTE",
-     "goal": "Operaciones de página + historial undo/redo por comandos",
-     "files": ["src/pdfeditor/core/pages.py", "src/pdfeditor/core/history.py", "src/pdfeditor/core/document.py", "tests/core/test_pages.py"],
-     "depends": ["T-001"],
-     "accept": "rotar/eliminar/insertar/mover/insertar desde otro PDF con undo/redo correctos; el contenido de las páginas no tocadas queda idéntico (comparación de streams)"},
-    {"id": "T-004", "agent": "Pixel", "status": "PENDIENTE",
-     "goal": "Miniaturas con caché LRU, arrastrar para reordenar, menú contextual de páginas, atajos (Ctrl+O/S/Z/Y, Supr, Ctrl+rueda)",
-     "files": ["src/pdfeditor/ui/thumbnails.py", "src/pdfeditor/ui/main_window.py", "tests/ui/test_thumbnails.py"],
-     "depends": ["T-002", "T-003"],
-     "accept": "Las operaciones llaman a DocumentService y la vista se actualiza; caché acotada; tests en verde"},
-    {"id": "T-005", "agent": "Iris", "status": "PENDIENTE",
-     "goal": "Infraestructura de pruebas: pytest + pytest-qt, generador de PDFs sintéticos (normal, 500 págs, rotado, protegido, dañado, escaneado, firmado)",
-     "files": ["tests/conftest.py", "tests/fixtures/make_fixtures.py", "pyproject.toml"],
-     "depends": [],
-     "accept": "python tests/fixtures/make_fixtures.py genera todos los casos sin PDFs reales; pytest arranca sin errores"},
-    {"id": "T-006", "agent": "Iris", "status": "PENDIENTE",
-     "goal": "QA de fase 1 + build portable PyInstaller y prueba en Windows sin Python",
-     "files": ["build_scripts/*", "docs/QA_PHASE1.md"],
-     "depends": ["T-001", "T-002", "T-003", "T-004", "T-005"],
-     "accept": "Informe con errores clasificados; ejecutable arranca, abre y guarda en Windows limpio; licencias listadas"}
+    {
+      "id": "T-001",
+      "agent": "Nexus",
+      "status": "ACTIVA",
+      "goal": "DocumentService: open/close/page_count/page_size/render_page/save_as/is_modified/has_signatures + errores",
+      "files": [
+        "src/pdfeditor/core/document.py",
+        "src/pdfeditor/core/errors.py",
+        "tests/core/test_document.py",
+        "requirements.txt"
+      ],
+      "depends": [],
+      "accept": "pytest tests/core/test_document.py en verde; abre PDF normal, protegido (pide contraseña) y dañado (error controlado); save_as no toca el original",
+      "notes": "Usar fitz.open sin cargar páginas; render con get_pixmap(matrix) bajo lock; save_as con garbage=0 e incremental cuando aplique; detectar firmas vía widgets tipo signature."
+    },
+    {
+      "id": "T-002",
+      "agent": "Pixel",
+      "status": "PENDIENTE",
+      "goal": "Ventana principal: toolbar, panel miniaturas, visor central con scroll y zoom, panel propiedades vacío, abrir archivo, indicador de página, tema claro/oscuro",
+      "files": [
+        "src/pdfeditor/app.py",
+        "src/pdfeditor/ui/main_window.py",
+        "src/pdfeditor/ui/viewer.py",
+        "src/pdfeditor/ui/themes/*",
+        "tests/ui/test_main_window.py"
+      ],
+      "depends": [
+        "docs/INTERFACES.md (puede usar un mock hasta T-001)"
+      ],
+      "accept": "Abre un PDF de 300+ páginas sin congelar la UI; solo renderiza páginas visibles; zoom 25–400%; test con pytest-qt en verde"
+    },
+    {
+      "id": "T-003",
+      "agent": "Nexus",
+      "status": "PENDIENTE",
+      "goal": "Operaciones de página + historial undo/redo por comandos",
+      "files": [
+        "src/pdfeditor/core/pages.py",
+        "src/pdfeditor/core/history.py",
+        "src/pdfeditor/core/document.py",
+        "tests/core/test_pages.py"
+      ],
+      "depends": [
+        "T-001"
+      ],
+      "accept": "rotar/eliminar/insertar/mover/insertar desde otro PDF con undo/redo correctos; el contenido de las páginas no tocadas queda idéntico (comparación de streams)"
+    },
+    {
+      "id": "T-004",
+      "agent": "Pixel",
+      "status": "PENDIENTE",
+      "goal": "Miniaturas con caché LRU, arrastrar para reordenar, menú contextual de páginas, atajos (Ctrl+O/S/Z/Y, Supr, Ctrl+rueda)",
+      "files": [
+        "src/pdfeditor/ui/thumbnails.py",
+        "src/pdfeditor/ui/main_window.py",
+        "tests/ui/test_thumbnails.py"
+      ],
+      "depends": [
+        "T-002",
+        "T-003"
+      ],
+      "accept": "Las operaciones llaman a DocumentService y la vista se actualiza; caché acotada; tests en verde"
+    },
+    {
+      "id": "T-005",
+      "agent": "Iris",
+      "status": "PENDIENTE",
+      "goal": "Infraestructura de pruebas: pytest + pytest-qt, generador de PDFs sintéticos (normal, 500 págs, rotado, protegido, dañado, escaneado, firmado)",
+      "files": [
+        "tests/conftest.py",
+        "tests/fixtures/make_fixtures.py",
+        "pyproject.toml"
+      ],
+      "depends": [],
+      "accept": "python tests/fixtures/make_fixtures.py genera todos los casos sin PDFs reales; pytest arranca sin errores"
+    },
+    {
+      "id": "T-006",
+      "agent": "Iris",
+      "status": "PENDIENTE",
+      "goal": "QA de fase 1 + build portable PyInstaller y prueba en Windows sin Python",
+      "files": [
+        "build_scripts/*",
+        "docs/QA_PHASE1.md"
+      ],
+      "depends": [
+        "T-001",
+        "T-002",
+        "T-003",
+        "T-004",
+        "T-005"
+      ],
+      "accept": "Informe con errores clasificados; ejecutable arranca, abre y guarda en Windows limpio; licencias listadas"
+    }
+  ],
+  "order": [
+    "T-001",
+    "T-005",
+    "T-002",
+    "T-003",
+    "T-004",
+    "T-006"
   ]
 }
