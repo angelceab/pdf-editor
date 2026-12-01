@@ -22,6 +22,7 @@ Python 3.11, PyMuPDF (AGPL), PySide6 (LGPL), pytest, PyInstaller (--onedir porta
 - D1 (DECIDIDA 01/12/2026): motor PyMuPDF (fitz). Razón: única opción madura con edición real de texto/imágenes, render rápido y preservación del contenido no tocado. Implica licencia AGPL-3.0 para el editor: se distribuye gratis con su código fuente. Si en el futuro se quiere cerrar el código, hará falta licencia comercial de Artifex o migrar a pypdfium2+pikepdf.
 - D2: sin servicios de IA ni red dentro del editor.
 - D3: activación secuencial de agentes; solo una tarea activa salvo dependencia nula.
+- D4 (definitiva): GitHub se conecta en el chat privado de Angel con Iris; Iris crea el repo público y ejecuta el build Windows (T-006). Nadie más lo reabre.
 
 ## Fase 1 — criterio de salida
 Abrir PDF, ver páginas con zoom y miniaturas, rotar/eliminar/insertar/reordenar páginas, deshacer/rehacer, guardar como; pruebas en verde; build portable que arranca en Windows sin Python.
