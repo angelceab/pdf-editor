@@ -8,6 +8,8 @@ from pathlib import Path
 
 import pymupdf
 
+from . import pages as _pg
+from .history import History
 from .errors import NoDocumentError, PdfOpenError, PdfPasswordRequired, PdfSaveError
 
 
@@ -26,6 +28,7 @@ class DocumentService:
         self._lock = threading.RLock()
         self._modified = False
         self.repaired = False
+        self._history = History()
 
     # ---- ciclo de vida ------------------------------------------------
     def open(self, path: str, password: str | None = None) -> None:
@@ -48,6 +51,7 @@ class DocumentService:
             self.close()
             self._doc, self._path = doc, p
             self._modified = False
+            self._history.clear()
             self.repaired = bool(doc.is_repaired)
 
     def close(self) -> None:
@@ -55,6 +59,7 @@ class DocumentService:
             if self._doc is not None:
                 self._doc.close()
             self._doc, self._path, self._modified = None, None, False
+            self._history.clear()
 
     def _require(self) -> pymupdf.Document:
         if self._doc is None:
@@ -97,6 +102,57 @@ class DocumentService:
                 for w in page.widgets(types=[pymupdf.PDF_WIDGET_TYPE_SIGNATURE]):
                     return True
             return False
+
+    # ---- páginas (mutaciones: solo desde un hilo) ----------------------
+    def _run(self, cmd) -> None:
+        with self._lock:
+            doc = self._require()
+            self._history.execute(cmd, doc)
+            self._modified = True
+
+    def _check(self, index: int) -> None:
+        if not 0 <= index < self.page_count:
+            raise IndexError(index)
+
+    def rotate_page(self, index: int, degrees: int) -> None:
+        self._check(index)
+        self._run(_pg.RotatePage(index, degrees))
+
+    def delete_pages(self, indexes: list[int]) -> None:
+        for i in indexes:
+            self._check(i)
+        self._run(_pg.DeletePages(indexes))
+
+    def insert_blank_page(self, index: int, size=None) -> None:
+        self._run(_pg.InsertBlankPage(max(0, index), size))
+
+    def insert_pages_from(self, path: str, at: int) -> None:
+        self._run(_pg.InsertPagesFrom(path, max(0, at)))
+
+    def move_page(self, src: int, dst: int) -> None:
+        self._check(src)
+        self._check(dst)
+        self._run(_pg.MovePage(src, dst))
+
+    def undo(self) -> bool:
+        with self._lock:
+            ok = self._doc is not None and self._history.undo(self._doc)
+            self._modified = self._modified or ok
+            return ok
+
+    def redo(self) -> bool:
+        with self._lock:
+            ok = self._doc is not None and self._history.redo(self._doc)
+            self._modified = self._modified or ok
+            return ok
+
+    @property
+    def can_undo(self) -> bool:
+        return self._history.can_undo
+
+    @property
+    def can_redo(self) -> bool:
+        return self._history.can_redo
 
     # ---- guardado ------------------------------------------------------
     def save_as(self, path: str, overwrite: bool = False) -> None:

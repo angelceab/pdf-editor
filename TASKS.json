@@ -37,7 +37,7 @@
     {
       "id": "T-003",
       "agent": "Nexus",
-      "status": "PENDIENTE",
+      "status": "COMPLETADO",
       "goal": "Operaciones de página + historial undo/redo por comandos",
       "files": [
         "src/pdfeditor/core/pages.py",
