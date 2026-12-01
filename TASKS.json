@@ -82,7 +82,7 @@
     {
       "id": "T-006",
       "agent": "Iris",
-      "status": "PENDIENTE",
+      "status": "PENDIENTE_WINDOWS",
       "goal": "QA de fase 1 + build portable PyInstaller y prueba en Windows sin Python",
       "files": [
         "build_scripts/*",
@@ -95,7 +95,8 @@
         "T-004",
         "T-005"
       ],
-      "accept": "Informe con errores clasificados; ejecutable arranca, abre y guarda en Windows limpio; licencias listadas"
+      "accept": "Informe con errores clasificados; ejecutable arranca, abre y guarda en Windows limpio; licencias listadas",
+      "note": "Informe y build Linux OK; falta ejecutar build/smoke en Windows limpio (workflow listo, no ejecutado). Ver docs/QA_PHASE1.md"
     }
   ],
   "order": [

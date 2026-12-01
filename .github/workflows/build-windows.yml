@@ -1,0 +1,51 @@
+# Justificación de la ubicación: GitHub Actions solo lee .github/workflows/. PyInstaller no compila cruzado,
+# así que el .exe se construye en un runner Windows. Sin red dentro del editor; solo el build usa pip.
+name: build-windows
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Tests (suite completa)
+        shell: pwsh
+        run: |
+          python -m pip install -r requirements.txt -r requirements-dev.txt
+          $env:QT_QPA_PLATFORM = "offscreen"
+          python -m pytest -q
+      - name: Build + smoke test (PATH sin Python)
+        shell: pwsh
+        run: .\build_scripts\build_windows.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PDFEditor-portable-win64
+          path: dist/PDFEditor-portable-win64.zip
+  smoke-fresh-runner:
+    # Segunda máquina: no ejecuta setup-python ni instala nada; solo descomprime y prueba el .exe con PATH mínimo.
+    # Limitación: la imagen windows-latest trae Python preinstalado en disco (se quita del PATH), así que
+    # NO equivale a un Windows limpio de usuario final: esa prueba sigue PENDIENTE (ver docs/QA_PHASE1.md).
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: PDFEditor-portable-win64
+          path: artefacto
+      - name: Descomprimir y probar
+        shell: pwsh
+        run: |
+          Expand-Archive artefacto\PDFEditor-portable-win64.zip -DestinationPath portable
+          # PDF de prueba mínimo, generado sin Python
+          $pdf = "$env:TEMP\min.pdf"
+          $body = "%PDF-1.4`n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj`n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj`n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 300]>>endobj`ntrailer<</Root 1 0 R/Size 4>>`n%%EOF"
+          [IO.File]::WriteAllText($pdf, $body)
+          .\build_scripts\smoke_windows.ps1 -Exe (Resolve-Path portable\PDFEditor\PDFEditor.exe).Path -Pdf $pdf
