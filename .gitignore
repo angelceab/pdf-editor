@@ -4,3 +4,4 @@ __pycache__/
 tests/fixtures/pdfs/
 dist/
 build/
+.venv-build/

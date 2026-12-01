@@ -96,15 +96,56 @@
         "T-005"
       ],
       "accept": "Informe con errores clasificados; ejecutable arranca, abre y guarda en Windows limpio; licencias listadas",
-      "note": "Informe y build Linux OK; falta ejecutar build/smoke en Windows limpio (workflow listo, no ejecutado). Ver docs/QA_PHASE1.md"
+      "note": "Informe y build Linux OK; falta ejecutar build/smoke en Windows limpio (workflow listo, no ejecutado). Ver docs/QA_PHASE1.md",
+      "notes": "QA-003 resuelto por Atlas. Falta THIRD_PARTY_NOTICES y prueba en Windows limpio (DESKTOP-U35L4NT o runner GitHub)."
+    },
+    {
+      "id": "T-007",
+      "agent": "Nexus",
+      "status": "ACTIVA",
+      "goal": "QA-001 ALTO: save_as de PDF protegido conserva el cifrado original (encryption/permisos) salvo petición explícita de quitarlo",
+      "files": [
+        "src/pdfeditor/core/document.py",
+        "tests/core/test_document.py"
+      ],
+      "depends": [],
+      "accept": "La copia de protected.pdf exige contraseña; prueba QA-001 deja de ser xfail/fallo"
+    },
+    {
+      "id": "T-008",
+      "agent": "Nexus",
+      "status": "PENDIENTE",
+      "goal": "QA-002 MEDIO: limitar caché de MuPDF (fitz.TOOLS.store_maxsize) y liberarla en close()",
+      "files": [
+        "src/pdfeditor/core/document.py",
+        "tests/core/test_document.py"
+      ],
+      "depends": [
+        "T-007"
+      ],
+      "accept": "RSS tras cerrar el PDF de 500 págs < 120 MB en la prueba de Iris"
+    },
+    {
+      "id": "T-009",
+      "agent": "Nexus",
+      "status": "PENDIENTE",
+      "goal": "rotate_pages(indexes, degrees) como un solo paso de undo; Pixel ajusta MainWindow.page_action",
+      "files": [
+        "src/pdfeditor/core/document.py",
+        "src/pdfeditor/core/pages.py",
+        "tests/core/test_pages.py",
+        "src/pdfeditor/ui/main_window.py"
+      ],
+      "depends": [
+        "T-008"
+      ],
+      "accept": "Rotar 3 páginas = 1 undo; suites core y ui en verde"
     }
   ],
   "order": [
-    "T-001",
-    "T-005",
-    "T-002",
-    "T-003",
-    "T-004",
+    "T-007",
+    "T-008",
+    "T-009",
     "T-006"
   ]
 }

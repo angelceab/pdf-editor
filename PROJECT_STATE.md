@@ -1,6 +1,6 @@
 # PDF Editor — Estado del proyecto
 
-Fase actual: 1 (visor + gestión de páginas). Estado: EN CURSO. Tarea activa: T-001 (Nexus). Resto en espera secuencial.
+Fase actual: 1 (visor + gestión de páginas). Estado: EN CIERRE. Correcciones T-007..T-009 (Nexus) y validación Windows de T-006 pendientes.
 
 ## Roles
 - Atlas: arquitecto/coordinador (TASKS.json, este archivo, interfaces)
