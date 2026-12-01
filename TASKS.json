@@ -102,7 +102,7 @@
     {
       "id": "T-007",
       "agent": "Nexus",
-      "status": "COMPLETADO",
+      "status": "COMPLETADO_PENDIENTE_QA",
       "goal": "QA-001 ALTO: save_as de PDF protegido conserva el cifrado original (encryption/permisos) salvo petición explícita de quitarlo",
       "files": [
         "src/pdfeditor/core/document.py",
@@ -115,7 +115,7 @@
     {
       "id": "T-008",
       "agent": "Nexus",
-      "status": "COMPLETADO",
+      "status": "COMPLETADO_PENDIENTE_QA",
       "goal": "QA-002 MEDIO: limitar caché de MuPDF (fitz.TOOLS.store_maxsize) y liberarla en close()",
       "files": [
         "src/pdfeditor/core/document.py",
@@ -130,7 +130,7 @@
     {
       "id": "T-009",
       "agent": "Nexus",
-      "status": "COMPLETADO",
+      "status": "BACKEND_COMPLETADO_PENDIENTE_UI",
       "goal": "rotate_pages(indexes, degrees) como un solo paso de undo; Pixel ajusta MainWindow.page_action",
       "files": [
         "src/pdfeditor/core/document.py",
