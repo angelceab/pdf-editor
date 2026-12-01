@@ -49,3 +49,26 @@ jobs:
           $body = "%PDF-1.4`n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj`n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj`n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 300]>>endobj`ntrailer<</Root 1 0 R/Size 4>>`n%%EOF"
           [IO.File]::WriteAllText($pdf, $body)
           .\build_scripts\smoke_windows.ps1 -Exe (Resolve-Path portable\PDFEditor\PDFEditor.exe).Path -Pdf $pdf
+  smoke-clean-container:
+    # Windows limpio de verdad: contenedor Server Core sin Python, sin VC++ Redistributable, sin nada instalado.
+    # Qt corre en modo offscreen (--smoke-test). Si Server Core carece de alguna DLL gráfica, el fallo
+    # se registra como error de QA (no se marca como superado).
+    needs: build
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: PDFEditor-portable-win64
+          path: artefacto
+      - name: Probar en contenedor servercore:ltsc2022
+        shell: pwsh
+        run: |
+          Expand-Archive artefacto\PDFEditor-portable-win64.zip -DestinationPath C:\prueba\portable
+          Copy-Item build_scripts\smoke_windows.ps1 C:\prueba\
+          $body = "%PDF-1.4`n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj`n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj`n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 300]>>endobj`ntrailer<</Root 1 0 R/Size 4>>`n%%EOF"
+          [IO.File]::WriteAllText("C:\prueba\min.pdf", $body)
+          docker run --rm -v C:\prueba:C:\prueba mcr.microsoft.com/windows/servercore:ltsc2022 `
+            powershell -NoProfile -ExecutionPolicy Bypass -File C:\prueba\smoke_windows.ps1 `
+            -Exe C:\prueba\portable\PDFEditor\PDFEditor.exe -Pdf C:\prueba\min.pdf
+          if ($LASTEXITCODE -ne 0) { exit 1 }
