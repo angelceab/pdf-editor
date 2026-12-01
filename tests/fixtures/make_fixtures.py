@@ -1,0 +1,172 @@
+"""Genera PDFs sintéticos para pruebas. Nunca usa documentos reales.
+
+Uso: python tests/fixtures/make_fixtures.py [directorio_salida]
+"""
+from __future__ import annotations
+
+import io
+import sys
+from pathlib import Path
+
+from PIL import Image, ImageDraw
+from pypdf import PdfReader, PdfWriter
+from pypdf.generic import (ArrayObject, ByteStringObject, DictionaryObject,
+                           NameObject, NumberObject, TextStringObject)
+from reportlab.lib.pagesizes import A4, letter
+from reportlab.lib.utils import ImageReader
+from reportlab.pdfgen import canvas
+
+OUT = Path(__file__).parent / "pdfs"
+USER_PWD = "test123"
+OWNER_PWD = "owner123"
+
+
+def _text_pdf(pages: int, size=A4, prefix="Página") -> bytes:
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf, pagesize=size)
+    c.setTitle("Fixture sintética")
+    for i in range(1, pages + 1):
+        c.setFont("Helvetica", 14)
+        c.drawString(72, size[1] - 72, f"{prefix} {i}")
+        c.setFont("Times-Roman", 11)
+        c.drawString(72, size[1] - 100, "Texto de prueba áéíóú ñ 0123456789")
+        c.rect(72, 72, 200, 100)
+        c.showPage()
+    c.save()
+    return buf.getvalue()
+
+
+def make_normal(out: Path) -> Path:
+    """3 páginas con texto, dos fuentes, un rectángulo y una imagen."""
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf, pagesize=A4)
+    img = Image.new("RGB", (120, 80), (30, 120, 200))
+    ImageDraw.Draw(img).ellipse((10, 10, 110, 70), fill=(250, 200, 0))
+    for i in range(1, 4):
+        c.setFont("Helvetica-Bold", 16)
+        c.drawString(72, 770, f"Documento normal - página {i}")
+        c.setFont("Courier", 10)
+        c.drawString(72, 740, "Línea en Courier para extracción de fuentes")
+        c.drawImage(ImageReader(img), 72, 500, 120, 80)
+        c.showPage()
+    c.save()
+    p = out / "normal.pdf"
+    p.write_bytes(buf.getvalue())
+    return p
+
+
+def make_large(out: Path, pages: int = 500) -> Path:
+    p = out / "large_500.pdf"
+    p.write_bytes(_text_pdf(pages))
+    return p
+
+
+def make_rotated(out: Path) -> Path:
+    """4 páginas con /Rotate 0, 90, 180, 270 y una en horizontal (letter)."""
+    reader = PdfReader(io.BytesIO(_text_pdf(4, letter, "Rotada")))
+    w = PdfWriter()
+    for page, angle in zip(reader.pages, (0, 90, 180, 270)):
+        page.rotate(angle)
+        w.add_page(page)
+    p = out / "rotated.pdf"
+    with p.open("wb") as f:
+        w.write(f)
+    return p
+
+
+def make_protected(out: Path) -> Path:
+    """Cifrado AES-256 con contraseña de usuario y de propietario."""
+    w = PdfWriter(clone_from=PdfReader(io.BytesIO(_text_pdf(2, prefix="Protegido"))))
+    w.encrypt(user_password=USER_PWD, owner_password=OWNER_PWD, algorithm="AES-256")
+    p = out / "protected.pdf"
+    with p.open("wb") as f:
+        w.write(f)
+    return p
+
+
+def make_damaged(out: Path) -> tuple[Path, Path]:
+    """Dos casos: tabla xref corrupta (reparable) y archivo truncado."""
+    data = bytearray(_text_pdf(3, prefix="Dañado"))
+    idx = data.rfind(b"startxref")
+    bad_xref = data[:idx] + b"startxref\n999999\n%%EOF\n"
+    p1 = out / "damaged_xref.pdf"
+    p1.write_bytes(bytes(bad_xref))
+    p2 = out / "damaged_truncated.pdf"
+    p2.write_bytes(bytes(data[: len(data) // 2]))
+    return p1, p2
+
+
+def make_scanned(out: Path) -> Path:
+    """2 páginas solo-imagen (sin capa de texto), simulando un escaneo."""
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf, pagesize=A4)
+    for i in range(1, 3):
+        img = Image.new("L", (1240, 1754), 245)
+        d = ImageDraw.Draw(img)
+        for y in range(150, 1600, 40):
+            d.line((120, y, 1100, y), fill=60, width=3)
+        d.text((120, 80), f"ESCANEO {i}", fill=0)
+        c.drawImage(ImageReader(img), 0, 0, *A4)
+        c.showPage()
+    c.save()
+    p = out / "scanned.pdf"
+    p.write_bytes(buf.getvalue())
+    return p
+
+
+def make_signed(out: Path) -> Path:
+    """Campo de firma /Sig con /ByteRange y /Contents.
+
+    Firma estructural (no criptográficamente válida): sirve para probar la
+    detección de firmas y el aviso de invalidación al editar.
+    """
+    w = PdfWriter(clone_from=PdfReader(io.BytesIO(_text_pdf(1, prefix="Firmado"))))
+    sig = DictionaryObject({
+        NameObject("/Type"): NameObject("/Sig"),
+        NameObject("/Filter"): NameObject("/Adobe.PPKLite"),
+        NameObject("/SubFilter"): NameObject("/adbe.pkcs7.detached"),
+        NameObject("/ByteRange"): ArrayObject([NumberObject(0)] * 4),
+        NameObject("/Contents"): ByteStringObject(b"\x00" * 64),
+        NameObject("/Name"): TextStringObject("Fixture QA"),
+    })
+    field = DictionaryObject({
+        NameObject("/FT"): NameObject("/Sig"),
+        NameObject("/T"): TextStringObject("Firma1"),
+        NameObject("/V"): w._add_object(sig),
+        NameObject("/Type"): NameObject("/Annot"),
+        NameObject("/Subtype"): NameObject("/Widget"),
+        NameObject("/Rect"): ArrayObject([NumberObject(0)] * 4),
+        NameObject("/F"): NumberObject(132),
+        NameObject("/P"): w.pages[0].indirect_reference,
+    })
+    ref = w._add_object(field)
+    w.pages[0][NameObject("/Annots")] = ArrayObject([ref])
+    w._root_object[NameObject("/AcroForm")] = DictionaryObject({
+        NameObject("/Fields"): ArrayObject([ref]),
+        NameObject("/SigFlags"): NumberObject(3),
+    })
+    p = out / "signed.pdf"
+    with p.open("wb") as f:
+        w.write(f)
+    return p
+
+
+def make_all(out: Path = OUT) -> dict[str, Path]:
+    out.mkdir(parents=True, exist_ok=True)
+    d1, d2 = make_damaged(out)
+    return {
+        "normal": make_normal(out),
+        "large": make_large(out),
+        "rotated": make_rotated(out),
+        "protected": make_protected(out),
+        "damaged_xref": d1,
+        "damaged_truncated": d2,
+        "scanned": make_scanned(out),
+        "signed": make_signed(out),
+    }
+
+
+if __name__ == "__main__":
+    target = Path(sys.argv[1]) if len(sys.argv) > 1 else OUT
+    for name, path in make_all(target).items():
+        print(f"{name}: {path} ({path.stat().st_size} bytes)")

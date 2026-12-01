@@ -68,7 +68,7 @@
     {
       "id": "T-005",
       "agent": "Iris",
-      "status": "PENDIENTE",
+      "status": "COMPLETADO",
       "goal": "Infraestructura de pruebas: pytest + pytest-qt, generador de PDFs sintéticos (normal, 500 págs, rotado, protegido, dañado, escaneado, firmado)",
       "files": [
         "tests/conftest.py",

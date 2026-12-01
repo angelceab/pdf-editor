@@ -1,0 +1,8 @@
+QMainWindow, QDockWidget, QWidget { background: #1e1f22; color: #e6e6e6; }
+QToolBar { background: #2b2d31; border-bottom: 1px solid #3a3d42; spacing: 4px; padding: 2px; }
+QToolButton { padding: 4px 8px; border-radius: 4px; color: #e6e6e6; }
+QToolButton:hover { background: #3a3d42; }
+QListWidget, QSpinBox, QComboBox { background: #2b2d31; border: 1px solid #3a3d42; color: #e6e6e6; }
+QListWidget::item:selected { background: #2f81f7; color: #ffffff; }
+PageViewer { background: #141517; }
+QStatusBar { background: #2b2d31; border-top: 1px solid #3a3d42; }

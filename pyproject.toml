@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pdfeditor"
+version = "0.1.0"
+requires-python = ">=3.11"
+# Motor PDF pendiente de D1 (PyMuPDF o pypdfium2+pikepdf)
+dependencies = ["PySide6>=6.6"]
+
+[project.optional-dependencies]
+# Solo pruebas: generan PDFs sintéticos (BSD, sin datos reales)
+test = ["pytest>=8", "pytest-qt>=4.4", "pypdf>=4", "reportlab>=4", "pillow>=10", "cryptography>=42"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+qt_api = "pyside6"
+markers = ["slow: pruebas lentas (PDF grande)"]
