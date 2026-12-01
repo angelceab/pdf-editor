@@ -19,7 +19,7 @@
     {
       "id": "T-002",
       "agent": "Pixel",
-      "status": "COMPLETADO_MOCK",
+      "status": "COMPLETADO",
       "goal": "Ventana principal: toolbar, panel miniaturas, visor central con scroll y zoom, panel propiedades vacío, abrir archivo, indicador de página, tema claro/oscuro",
       "files": [
         "src/pdfeditor/app.py",

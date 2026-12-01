@@ -148,3 +148,45 @@ def test_themes_switch(win):
     assert app.property("pdfeditor_theme") == "light"
     with pytest.raises(ValueError):
         apply_theme(app, "neon")
+
+
+# ---- Integración con el DocumentService real (T-001) ----------------------
+
+@pytest.fixture
+def real_win(qtbot):
+    from pdfeditor.core.document import DocumentService
+    w = MainWindow(DocumentService)
+    qtbot.addWidget(w)
+    w.show()
+    qtbot.waitExposed(w)
+    return w
+
+
+def test_real_large_pdf_renders_visible_pages(real_win, pdf_large, qtbot):
+    t0 = time.perf_counter()
+    assert real_win.open_file(str(pdf_large))
+    assert time.perf_counter() - t0 < 2.0
+    v = real_win.viewer
+    assert real_win.doc.page_count == 500
+    qtbot.waitUntil(lambda: v.cache_size() >= len(v.visible_pages()), timeout=5000)
+    assert v.render_requests <= 5
+    v.go_to_page(400)
+    v.set_zoom(4.0)
+    qtbot.waitUntil(lambda: not v._pending, timeout=10000)
+    assert v.cache_size() <= CACHE_LIMIT and real_win.page_spin.value() == 401
+
+
+def test_real_rotated_and_protected(real_win, pdf_rotated, pdf_protected, monkeypatch):
+    from PySide6.QtWidgets import QInputDialog
+    from conftest import PDF_PASSWORD
+    assert real_win.open_file(str(pdf_rotated))
+    monkeypatch.setattr(QInputDialog, "getText", lambda *a, **k: (PDF_PASSWORD, True))
+    assert real_win.open_file(str(pdf_protected))
+
+
+def test_real_damaged_shows_error_or_repairs(real_win, pdf_damaged_truncated, monkeypatch):
+    from PySide6.QtWidgets import QMessageBox
+    shown = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a, **k: shown.append(a[1]))
+    ok = real_win.open_file(str(pdf_damaged_truncated))
+    assert ok or shown == ["No se pudo abrir el archivo"]

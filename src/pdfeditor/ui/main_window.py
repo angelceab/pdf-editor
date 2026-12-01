@@ -45,6 +45,7 @@ class MainWindow(QMainWindow):
         p = QDockWidget("Propiedades", self)
         p.setObjectName("dock_properties")
         p.setWidget(self.properties)
+        p.setMinimumWidth(200)
         p.setFeatures(QDockWidget.DockWidgetFeature.DockWidgetMovable)
         self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, p)
 
