@@ -63,4 +63,4 @@ Compatibilidad: AGPL-3.0 (editor) es compatible con LGPL-3.0 (Qt) y con las perm
 ## 5. Pendiente
 - **Prueba del .exe en Windows limpio: PENDIENTE de entorno.** Falta ejecutar el workflow (o `build_windows.ps1`) en Windows y probar en una máquina/VM sin Python ni Visual C++ Redistributable instalado (riesgo: DLL de VC++ para Qt). La prueba del segundo job usa una imagen que trae Python en disco, así que no la sustituye.
 - Corregir QA-001 (Nexus) y decidir QA-003 (Atlas).
-- THIRD_PARTY_NOTICES y texto AGPL/LGPL en el paquete.
+- THIRD_PARTY_NOTICES y textos AGPL/LGPL/GPL/PSF: HECHO (`licenses/`, generado con `build_scripts/gen_notices.py`, incluido en el bundle). Falta la URL pública del código fuente (AGPL).

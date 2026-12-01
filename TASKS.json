@@ -97,7 +97,7 @@
       ],
       "accept": "Informe con errores clasificados; ejecutable arranca, abre y guarda en Windows limpio; licencias listadas",
       "note": "Informe y build Linux OK; falta ejecutar build/smoke en Windows limpio (workflow listo, no ejecutado). Ver docs/QA_PHASE1.md",
-      "notes": "QA-003 resuelto por Atlas. Falta THIRD_PARTY_NOTICES y prueba en Windows limpio (DESKTOP-U35L4NT o runner GitHub)."
+      "notes": "QA-003 resuelto por Atlas. THIRD_PARTY_NOTICES hecho (licenses/). Falta URL pública del código (AGPL) y prueba en Windows limpio (DESKTOP-U35L4NT o runner GitHub)."
     },
     {
       "id": "T-007",

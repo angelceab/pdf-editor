@@ -1,0 +1,22 @@
+PDF Editor - Avisos de terceros
+================================
+PDF Editor se distribuye bajo AGPL-3.0 (requerido por PyMuPDF).
+Código fuente completo: https://github.com/<pendiente>/pdf-editor
+
+Qt for Python (PySide6/shiboken6) se usa bajo LGPL-3.0, enlazado
+dinámicamente (distribución onedir): el usuario puede reemplazar las
+bibliotecas Qt incluidas por otras versiones compatibles.
+Avisos de componentes de terceros de Qt:
+https://doc.qt.io/qt-6/licenses-used-in-qt.html
+
+
+- pymupdf 1.28.2: Dual Licensed - GNU AFFERO GPL 3.0 or Artifex Commercial License
+  Documentation, https://pymupdf.readthedocs.io/
+- PySide6_Essentials 6.12.1: LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
+  Homepage, https://pyside.org
+- shiboken6 6.12.1: LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
+  Homepage, https://pyside.org
+- CPython 3.13.18: PSF-2.0 (ver Python-LICENSE.txt)
+- PyInstaller bootloader: GPL-2.0 con excepción de bootloader (sin obligaciones sobre el binario)
+
+Textos completos: AGPL-3.0.txt, LGPL-3.0.txt, GPL-3.0.txt, Python-LICENSE.txt
