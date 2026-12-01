@@ -19,7 +19,7 @@
     {
       "id": "T-002",
       "agent": "Pixel",
-      "status": "PENDIENTE",
+      "status": "COMPLETADO_MOCK",
       "goal": "Ventana principal: toolbar, panel miniaturas, visor central con scroll y zoom, panel propiedades vacío, abrir archivo, indicador de página, tema claro/oscuro",
       "files": [
         "src/pdfeditor/app.py",
@@ -31,7 +31,8 @@
       "depends": [
         "docs/INTERFACES.md (puede usar un mock hasta T-001)"
       ],
-      "accept": "Abre un PDF de 300+ páginas sin congelar la UI; solo renderiza páginas visibles; zoom 25–400%; test con pytest-qt en verde"
+      "accept": "Abre un PDF de 300+ páginas sin congelar la UI; solo renderiza páginas visibles; zoom 25–400%; test con pytest-qt en verde",
+      "notes": "Revalidar con DocumentService real al cerrar T-001."
     },
     {
       "id": "T-003",
