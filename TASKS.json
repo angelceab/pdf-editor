@@ -4,7 +4,7 @@
     {
       "id": "T-001",
       "agent": "Nexus",
-      "status": "ACTIVA",
+      "status": "COMPLETADO",
       "goal": "DocumentService: open/close/page_count/page_size/render_page/save_as/is_modified/has_signatures + errores",
       "files": [
         "src/pdfeditor/core/document.py",
