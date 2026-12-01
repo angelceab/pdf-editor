@@ -130,7 +130,7 @@
     {
       "id": "T-009",
       "agent": "Nexus",
-      "status": "BACKEND_COMPLETADO_PENDIENTE_UI",
+      "status": "COMPLETADO",
       "goal": "rotate_pages(indexes, degrees) como un solo paso de undo; Pixel ajusta MainWindow.page_action",
       "files": [
         "src/pdfeditor/core/document.py",
