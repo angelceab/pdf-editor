@@ -53,7 +53,7 @@
     {
       "id": "T-004",
       "agent": "Pixel",
-      "status": "PENDIENTE",
+      "status": "COMPLETADO",
       "goal": "Miniaturas con caché LRU, arrastrar para reordenar, menú contextual de páginas, atajos (Ctrl+O/S/Z/Y, Supr, Ctrl+rueda)",
       "files": [
         "src/pdfeditor/ui/thumbnails.py",
