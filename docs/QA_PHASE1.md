@@ -64,3 +64,7 @@ Compatibilidad: AGPL-3.0 (editor) es compatible con LGPL-3.0 (Qt) y con las perm
 - **Prueba del .exe en Windows limpio: PENDIENTE de entorno.** Falta ejecutar el workflow (o `build_windows.ps1`) en Windows y probar en una máquina/VM sin Python ni Visual C++ Redistributable instalado (riesgo: DLL de VC++ para Qt). La prueba del segundo job usa una imagen que trae Python en disco, así que no la sustituye.
 - Corregir QA-001 (Nexus) y decidir QA-003 (Atlas).
 - THIRD_PARTY_NOTICES y textos AGPL/LGPL/GPL/PSF: HECHO (`licenses/`, generado con `build_scripts/gen_notices.py`, incluido en el bundle). Falta la URL pública del código fuente (AGPL).
+
+## Revalidación tras d2251dc (Iris)
+- QA-001: CERRADO. Suite 104/104; pruebas de cifrado de la copia en verde, sin xfail.
+- QA-002: CERRADO. 3 rondas abrir/renderizar 500 págs con imágenes/cerrar: 281 MB tras renderizar, 267 MB tras close, estable entre rondas (sin fuga). Tras `malloc_trim(0)` baja a 53 MB: la memoria retenida es del asignador de glibc, no de MuPDF. Pico de 281 MB solo al renderizar las 500 páginas; la UI renderiza únicamente las visibles.
