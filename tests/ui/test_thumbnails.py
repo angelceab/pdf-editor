@@ -136,3 +136,12 @@ def test_signed_document_warns_before_edit(qtbot, pdf_signed, monkeypatch):
     n = w.doc.page_count
     assert not w.page_action("rotate_right", [0])
     assert asked == ["Documento firmado"] and w.doc.page_count == n and not w.doc.is_modified
+
+
+def test_rotate_several_pages_is_one_undo_step(win, pdf_normal):
+    win.open_file(str(pdf_normal))
+    sizes = [win.doc.page_size(i) for i in range(3)]
+    win.page_action("rotate_right", [0, 1, 2])
+    assert [win.doc.page_size(i) for i in range(3)] == [(h, w) for w, h in sizes]
+    assert win.undo()
+    assert [win.doc.page_size(i) for i in range(3)] == sizes and not win.doc.can_undo

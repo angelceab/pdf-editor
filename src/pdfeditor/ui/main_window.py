@@ -227,7 +227,7 @@ class MainWindow(QMainWindow):
             return False
         if action in ("rotate_left", "rotate_right"):
             deg = -90 if action == "rotate_left" else 90
-            return self._mutate(lambda: [self.doc.rotate_page(i, deg) for i in rows], rows[0])
+            return self._mutate(lambda: self.doc.rotate_pages(rows, deg), rows[0])
         if action == "delete":
             return self._mutate(lambda: self.doc.delete_pages(rows), rows[0])
         if action == "insert_blank_before":
