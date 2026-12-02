@@ -12,7 +12,8 @@ from pathlib import Path
 
 RUNTIME = ["pymupdf", "PySide6_Essentials", "shiboken6"]
 COMMON = Path("/usr/share/common-licenses")
-TEXTS = {"AGPL-3.0.txt": "AGPL-3.0", "LGPL-3.0.txt": "LGPL-3", "GPL-3.0.txt": "GPL-3"}
+TEXTS = {"AGPL-3.0.txt": "AGPL-3.0", "LGPL-3.0.txt": "LGPL-3", "GPL-3.0.txt": "GPL-3",
+         "Apache-2.0.txt": "Apache-2.0"}
 SOURCE_URL = "https://github.com/angelceab/pdf-editor"  # AGPL: enlace al código fuente
 
 HEADER = """PDF Editor - Avisos de terceros
@@ -41,8 +42,12 @@ def main(out: Path) -> None:
     if not py_lic.exists():  # Windows
         py_lic = Path(sys.base_prefix) / "LICENSE.txt"
     lines.append(f"- CPython {sys.version.split()[0]}: PSF-2.0 (ver Python-LICENSE.txt)")
+    lines.append("- Tesseract OCR (motor integrado en MuPDF/PyMuPDF): Apache-2.0 (ver Apache-2.0.txt)")
+    lines.append("  https://github.com/tesseract-ocr/tesseract")
+    lines.append("- Modelos tessdata_fast eng/spa (carpeta tessdata/): Apache-2.0 (ver Apache-2.0.txt)")
+    lines.append("  https://github.com/tesseract-ocr/tessdata_fast")
     lines.append("- PyInstaller bootloader: GPL-2.0 con excepción de bootloader (sin obligaciones sobre el binario)")
-    lines.append("\nTextos completos: AGPL-3.0.txt, LGPL-3.0.txt, GPL-3.0.txt, Python-LICENSE.txt")
+    lines.append("\nTextos completos: AGPL-3.0.txt, LGPL-3.0.txt, GPL-3.0.txt, Apache-2.0.txt, Python-LICENSE.txt")
     (out / "THIRD_PARTY_NOTICES.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
     shutil.copy(py_lic, out / "Python-LICENSE.txt")
     for dst, src in TEXTS.items():

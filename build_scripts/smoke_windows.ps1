@@ -20,4 +20,11 @@ if (Test-Path $json) { Get-Content $json -Raw | Write-Host }
 if ($p.ExitCode -ne 0) { Write-Error "Smoke test FALLO (codigo $($p.ExitCode))"; exit 1 }
 if (-not (Test-Path $out)) { Write-Error "No se genero el PDF guardado"; exit 1 }
 Write-Host "SMOKE OK ($((Get-Item $out).Length) bytes guardados)"
+
+# OCR offline con los modelos empaquetados (spa + eng)
+$ocrJson = Join-Path $work "ocr.json"
+$q = Start-Process -FilePath $Exe -ArgumentList @("--ocr-smoke", "`"$ocrJson`"") -Wait -PassThru -WindowStyle Hidden
+if (Test-Path $ocrJson) { Get-Content $ocrJson -Raw | Write-Host }
+if ($q.ExitCode -ne 0) { Write-Error "OCR smoke FALLO (codigo $($q.ExitCode))"; exit 1 }
+Write-Host "OCR OK"
 exit 0

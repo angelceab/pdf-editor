@@ -5,3 +5,4 @@ tests/fixtures/pdfs/
 dist/
 build/
 .venv-build/
+third_party/tessdata/

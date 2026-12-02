@@ -16,6 +16,10 @@ $py = "$venv\Scripts\python.exe"
 & $py -m pip install "PyMuPDF>=1.24,<2" "PySide6-Essentials>=6.6,<7" "pyinstaller>=6"
 if ($LASTEXITCODE -ne 0) { throw "pip install falló" }
 
+# Modelos OCR (solo en build; el editor no usa red)
+& $py build_scripts\fetch_tessdata.py
+if ($LASTEXITCODE -ne 0) { throw "fetch_tessdata falló" }
+
 if (Test-Path "dist\PDFEditor") { Remove-Item -Recurse -Force "dist\PDFEditor" }
 if (Test-Path "build\pyi") { Remove-Item -Recurse -Force "build\pyi" }
 & $py -m PyInstaller build_scripts\pdfeditor.spec --noconfirm --distpath dist --workpath build\pyi

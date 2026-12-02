@@ -3,6 +3,7 @@
 # Uso:  pyinstaller build_scripts/pdfeditor.spec --noconfirm --distpath dist --workpath build/pyi
 # onedir (no onefile): Qt (LGPL) queda enlazado dinámicamente (DLL/.so reemplazables) y arranca más rápido.
 from pathlib import Path
+import glob
 
 ROOT = Path(SPECPATH).resolve().parent  # SPECPATH = carpeta de este .spec
 SRC = ROOT / "src"
@@ -28,12 +29,17 @@ EXCLUDE_TEST = [
     "tkinter", "unittest", "pydoc", "doctest", "setuptools", "pip", "numpy",
 ]
 
+if len(glob.glob(str(ROOT / "third_party" / "tessdata" / "*.traineddata"))) < 2:
+    raise SystemExit("Faltan modelos OCR: ejecuta python build_scripts/fetch_tessdata.py")
+
 a = Analysis(
     [str(ROOT / "build_scripts" / "launcher.py")],
     pathex=[str(SRC)],
     binaries=[],
     datas=[(str(SRC / "pdfeditor" / "ui" / "themes" / "*.qss"), "pdfeditor/ui/themes"),
-           (str(ROOT / "licenses" / "*.txt"), "licenses")],
+           (str(ROOT / "licenses" / "*.txt"), "licenses"),
+           # Modelos OCR spa/eng (Apache-2.0). Descargar antes con build_scripts/fetch_tessdata.py.
+           (str(ROOT / "third_party" / "tessdata" / "*.traineddata"), "tessdata")],
     hiddenimports=["pdfeditor.app", "pdfeditor.core.document", "pdfeditor.core.pages",
                    "pdfeditor.core.history", "pdfeditor.core.errors"],
     hookspath=[],

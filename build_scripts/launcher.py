@@ -8,6 +8,13 @@ Modo smoke test (para QA/CI, sin interacción):
 Arranca la ventana real (plataforma offscreen), abre el PDF, renderiza, rota una
 página, guarda como <salida.pdf>, relee la copia y escribe un JSON con el resultado.
 Código de salida 0 = OK.
+
+Modo OCR (para QA/CI):  PDFEditor --ocr-smoke <resultado.json>
+Genera en memoria una página solo-imagen con texto conocido, la reconoce con el
+Tesseract integrado de MuPDF y los modelos empaquetados en tessdata/ (sin red).
+
+Al arrancar fija TESSDATA_PREFIX a la carpeta tessdata/ incluida, si existe y no
+está definida, para que el OCR funcione offline en el portable.
 """
 from __future__ import annotations
 
@@ -16,6 +23,51 @@ import multiprocessing
 import os
 import sys
 import traceback
+
+
+def _bundled_tessdata() -> str | None:
+    base = getattr(sys, "_MEIPASS", None) or os.path.dirname(os.path.abspath(__file__))
+    d = os.path.join(base, "tessdata")
+    return d if os.path.isdir(d) else None
+
+
+def _set_tessdata() -> None:
+    d = _bundled_tessdata()
+    if d and not os.environ.get("TESSDATA_PREFIX"):
+        os.environ["TESSDATA_PREFIX"] = d
+
+
+OCR_SMOKE_TEXT = "Factura numero 2026 total 150"
+
+
+def _ocr_smoke(result_path: str) -> int:
+    res: dict = {"ok": False, "frozen": bool(getattr(sys, "frozen", False)),
+                 "tessdata": os.environ.get("TESSDATA_PREFIX")}
+    try:
+        import pymupdf
+        src = pymupdf.open()
+        pg = src.new_page()
+        pg.insert_text((72, 120), OCR_SMOKE_TEXT, fontsize=22)
+        pix = pg.get_pixmap(dpi=200)
+        doc = pymupdf.open()
+        page = doc.new_page()
+        page.insert_image(page.rect, pixmap=pix)
+        res["text_layer_before"] = page.get_text().strip()
+        for lang in ("spa", "eng"):
+            tp = page.get_textpage_ocr(language=lang, dpi=200, full=True)
+            txt = " ".join(page.get_text(textpage=tp).split())
+            res[f"ocr_{lang}"] = txt
+            if "Factura" not in txt or "2026" not in txt:
+                raise RuntimeError(f"OCR {lang} no reconoció el texto: {txt!r}")
+        if res["text_layer_before"]:
+            raise RuntimeError("la página de prueba no era solo imagen")
+        res["ok"] = True
+    except BaseException as exc:  # noqa: BLE001
+        res["error"] = f"{type(exc).__name__}: {exc}"
+        res["traceback"] = traceback.format_exc()
+    with open(result_path, "w", encoding="utf-8") as fh:
+        json.dump(res, fh, indent=1, ensure_ascii=False)
+    return 0 if res["ok"] else 1
 
 
 def _smoke(src: str, dst: str, result_path: str) -> int:
@@ -72,6 +124,9 @@ def _smoke(src: str, dst: str, result_path: str) -> int:
 
 if __name__ == "__main__":
     multiprocessing.freeze_support()
+    _set_tessdata()
+    if len(sys.argv) >= 3 and sys.argv[1] == "--ocr-smoke":
+        sys.exit(_ocr_smoke(sys.argv[2]))
     if len(sys.argv) >= 5 and sys.argv[1] == "--smoke-test":
         sys.exit(_smoke(sys.argv[2], sys.argv[3], sys.argv[4]))
     from pdfeditor.app import main
