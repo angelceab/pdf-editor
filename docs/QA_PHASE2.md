@@ -39,3 +39,12 @@ Resultado Linux: suite completa 171 passed, 1 xfailed.
 - MEDIO (reportado por Pixel): al reabrir un PDF con OCR guardado, la UI no distingue qué texto vino de OCR.
 - BAJO: OCR multipágina deja un paso de deshacer por página.
 - QA-004 y QA-005 (BAJO): siguen de fase 1.
+
+## T-110: cierre de fase 2 (2026-12-02, Iris)
+- QA-006 revalidado: corregido (5b80002/7beb823); la prueba ya no es xfail.
+- Linux: 176 passed. Windows CI run 46950928904 (commit ac14754): 175 passed, 1 skipped;
+  SMOKE OK y OCR OK en build, runner limpio y contenedor servercore limpio.
+- Release v0.2.0-preview: https://github.com/angelceab/pdf-editor/releases/tag/v0.2.0-preview
+  `PDFEditor-portable-win64-v0.2.0.zip` (60 MB, incluye tessdata eng/spa),
+  SHA-256 13d7796b5cbaf6bd0b5b1fb5b3ecfd34f179677c512033f4b40124d1f15a96a1.
+- Pendientes BAJO de fase 1: QA-004 y QA-005.
