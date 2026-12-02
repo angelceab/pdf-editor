@@ -185,7 +185,7 @@
       "id": "T-103",
       "phase": 2,
       "agent": "Nexus",
-      "status": "ACTIVA",
+      "status": "COMPLETADO",
       "goal": "Agregar texto (cuadro) y formas (rectángulo, elipse, línea, flecha, resaltado) como anotaciones editables, con opción de aplanar al guardar",
       "files": [
         "src/pdfeditor/core/annotations.py",
