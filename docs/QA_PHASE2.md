@@ -16,3 +16,26 @@
 - Pruebas: `tests/qa/test_phase2_fixtures.py` 5/5; suite completa 134/134 (Linux).
   Binario Linux congelado: `--ocr-smoke` OK (spa y eng reconocen el texto).
 - Pendiente: confirmar en Windows (CI) y la parte B (QA final tras T-106).
+
+## Parte B: QA final fase 2 (2026-12-02, Iris)
+`tests/qa/test_qa_phase2.py` (17 pruebas, PDFs sintéticos):
+- Editar texto en fuente completa, subconjunto y normal: 0 píxeles cambiados fuera del span (zoom 2);
+  tras guardar y reabrir, el texto nuevo y el resto siguen; imágenes idénticas (SHA-256).
+- Borrar texto en páginas con rotación 0/90/180/270: cambio solo dentro del span; deshacer restaura.
+- PDF protegido: editar + forma, guardar, sigue cifrado y con los cambios.
+- PDF firmado: tras editar se conserva el campo de firma.
+- Formas + `export_flattened`: original intacto byte a byte, sin anotaciones en la copia, resto intacto.
+- OCR + sustituir palabra + guardar y reabrir: buscable; la imagen original se conserva.
+- Deshacer/rehacer aleatorio (5 semillas, editar/borrar/forma/rotar): vuelve al estado exacto.
+
+Resultado Linux: suite completa 171 passed, 1 xfailed.
+
+### Errores
+- **QA-006 MEDIO** · `core/ocr.py`, `_fit_size` / `replace_ocr_word`.
+  Reproducir: OCR de `scanned_text.pdf`, cambiar "150" por "200".
+  Esperado: el texto nuevo cabe en el bbox OCR. Real: sobresale ~4 px a la derecha
+  (`_fit_size` mide con Helvetica pero el ancho real dibujado es mayor). Puede pisar la palabra siguiente
+  si están juntas. Prueba `test_ocr_replace_stays_inside_word_bbox` en xfail estricto: pasará a verde al corregirlo.
+- MEDIO (reportado por Pixel): al reabrir un PDF con OCR guardado, la UI no distingue qué texto vino de OCR.
+- BAJO: OCR multipágina deja un paso de deshacer por página.
+- QA-004 y QA-005 (BAJO): siguen de fase 1.
