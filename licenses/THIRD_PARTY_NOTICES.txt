@@ -1,7 +1,7 @@
 PDF Editor - Avisos de terceros
 ================================
 PDF Editor se distribuye bajo AGPL-3.0 (requerido por PyMuPDF).
-Código fuente completo: https://github.com/<pendiente>/pdf-editor
+Código fuente completo: https://github.com/angelceab/pdf-editor
 
 Qt for Python (PySide6/shiboken6) se usa bajo LGPL-3.0, enlazado
 dinámicamente (distribución onedir): el usuario puede reemplazar las

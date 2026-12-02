@@ -13,7 +13,7 @@ from pathlib import Path
 RUNTIME = ["pymupdf", "PySide6_Essentials", "shiboken6"]
 COMMON = Path("/usr/share/common-licenses")
 TEXTS = {"AGPL-3.0.txt": "AGPL-3.0", "LGPL-3.0.txt": "LGPL-3", "GPL-3.0.txt": "GPL-3"}
-SOURCE_URL = "https://github.com/<pendiente>/pdf-editor"  # AGPL: enlace al código fuente
+SOURCE_URL = "https://github.com/angelceab/pdf-editor"  # AGPL: enlace al código fuente
 
 HEADER = """PDF Editor - Avisos de terceros
 ================================
