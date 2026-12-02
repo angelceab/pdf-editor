@@ -23,6 +23,7 @@ Python 3.11, PyMuPDF (AGPL), PySide6 (LGPL), pytest, PyInstaller (--onedir porta
 - D2: sin servicios de IA ni red dentro del editor.
 - D3: activación secuencial de agentes; solo una tarea activa salvo dependencia nula.
 - D4 (definitiva): GitHub se conecta en el chat privado de Angel con Iris; Iris crea el repo público y ejecuta el build Windows (T-006). Nadie más lo reabre.
+- D5: OCR offline con Tesseract (Apache-2.0) empaquetado; editar texto escaneado = cubrir región + insertar texto nuevo (no se recupera la fuente exacta). Formas y texto nuevo como anotaciones editables, aplanables al guardar.
 
 ## Fase 1 — criterio de salida
 Abrir PDF, ver páginas con zoom y miniaturas, rotar/eliminar/insertar/reordenar páginas, deshacer/rehacer, guardar como; pruebas en verde; build portable que arranca en Windows sin Python.

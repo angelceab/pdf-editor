@@ -150,5 +150,132 @@
     "T-008",
     "T-009",
     "T-006"
+  ],
+  "phase2": [
+    {
+      "id": "T-101",
+      "phase": 2,
+      "agent": "Nexus",
+      "status": "EN_ESPERA",
+      "goal": "Modelo de texto: extraer spans (texto, fuente, tamaño, color, bbox) por página en coordenadas PDF",
+      "files": [
+        "src/pdfeditor/core/text.py",
+        "tests/core/test_text.py"
+      ],
+      "depends": [],
+      "accept": "Devuelve spans correctos de normal.pdf y rotated.pdf; sin cargar páginas no pedidas"
+    },
+    {
+      "id": "T-102",
+      "phase": 2,
+      "agent": "Nexus",
+      "status": "EN_ESPERA",
+      "goal": "Editar y borrar texto existente: redacción del span sin tocar imágenes/vectores + reinserción con la fuente original si es embebible o equivalente base14; undo/redo",
+      "files": [
+        "src/pdfeditor/core/text.py",
+        "src/pdfeditor/core/history.py",
+        "tests/core/test_text_edit.py"
+      ],
+      "depends": [
+        "T-101"
+      ],
+      "accept": "Cambiar una palabra no altera otros spans ni imágenes (hash/diff visual fuera del bbox); undo restaura idéntico"
+    },
+    {
+      "id": "T-103",
+      "phase": 2,
+      "agent": "Nexus",
+      "status": "EN_ESPERA",
+      "goal": "Agregar texto (cuadro) y formas (rectángulo, elipse, línea, flecha, resaltado) como anotaciones editables, con opción de aplanar al guardar",
+      "files": [
+        "src/pdfeditor/core/annotations.py",
+        "tests/core/test_annotations.py"
+      ],
+      "depends": [
+        "T-101"
+      ],
+      "accept": "Crear/mover/borrar/undo; se ven igual tras save_as y reabrir"
+    },
+    {
+      "id": "T-104",
+      "phase": 2,
+      "agent": "Nexus",
+      "status": "EN_ESPERA",
+      "goal": "OCR offline con Tesseract (spa+eng) vía PyMuPDF: capa de texto invisible; editar texto OCR = cubrir bbox con color de fondo muestreado + insertar texto",
+      "files": [
+        "src/pdfeditor/core/ocr.py",
+        "tests/core/test_ocr.py",
+        "build_scripts/*"
+      ],
+      "depends": [
+        "T-102"
+      ],
+      "accept": "scanned.pdf queda buscable y una palabra OCR se puede reemplazar; sin red"
+    },
+    {
+      "id": "T-105",
+      "phase": 2,
+      "agent": "Pixel",
+      "status": "EN_ESPERA",
+      "goal": "Modo edición de texto: selección de spans, editor en línea, panel de propiedades (fuente, tamaño, color), herramienta Agregar texto",
+      "files": [
+        "src/pdfeditor/ui/text_tool.py",
+        "src/pdfeditor/ui/properties.py",
+        "src/pdfeditor/ui/main_window.py",
+        "tests/ui/test_text_tool.py"
+      ],
+      "depends": [
+        "T-102"
+      ],
+      "accept": "Editar/agregar/borrar texto desde la UI con coordenadas correctas a cualquier zoom"
+    },
+    {
+      "id": "T-106",
+      "phase": 2,
+      "agent": "Pixel",
+      "status": "EN_ESPERA",
+      "goal": "Herramientas de formas y botón OCR con progreso no bloqueante",
+      "files": [
+        "src/pdfeditor/ui/shapes_tool.py",
+        "src/pdfeditor/ui/main_window.py",
+        "tests/ui/test_shapes_tool.py"
+      ],
+      "depends": [
+        "T-103",
+        "T-104",
+        "T-105"
+      ],
+      "accept": "Dibujar/mover/borrar formas; OCR con barra de progreso y cancelable"
+    },
+    {
+      "id": "T-107",
+      "phase": 2,
+      "agent": "Iris",
+      "status": "EN_ESPERA",
+      "goal": "QA fase 2 + empaquetar Tesseract y tessdata en el portable + licencias",
+      "files": [
+        "tests/qa/*",
+        "build_scripts/*",
+        "docs/QA_PHASE2.md"
+      ],
+      "depends": [
+        "T-101",
+        "T-102",
+        "T-103",
+        "T-104",
+        "T-105",
+        "T-106"
+      ],
+      "accept": "Pruebas de fidelidad visual fuera de lo editado; build con OCR funcionando offline"
+    }
+  ],
+  "order_phase2": [
+    "T-101",
+    "T-102",
+    "T-103",
+    "T-105",
+    "T-104",
+    "T-106",
+    "T-107"
   ]
 }
