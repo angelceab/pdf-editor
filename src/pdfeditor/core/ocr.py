@@ -61,49 +61,93 @@ def _fit_size(text: str, width: float, height: float) -> float:
     return max(1.0, min(height * 0.9, width / w1))
 
 
+class OcrCancelled(PdfError):
+    """El OCR se canceló; el documento quedó como antes."""
+
+
 class _OcrPages:
     def __init__(self, pages, language, tessdata, dpi):
         self.pages, self.language, self.tessdata, self.dpi = pages, language, tessdata, dpi
-        self._bk = None
+        self._bk = None      # páginas originales (undo)
+        self._after = None   # páginas con OCR (redo sin repetir OCR)
         self.words = 0
+
+    def ocr_page(self, doc, i) -> int:
+        page = doc[i]
+        rot = page.rotation
+        if rot:  # OCR en espacio sin rotar: la imagen escaneada está derecha ahí
+            page.set_rotation(0)
+        tp = page.get_textpage_ocr(language=self.language, dpi=self.dpi, full=True,
+                                   tessdata=self.tessdata)
+        n = 0
+        for x0, y0, x1, y1, w, *_ in page.get_text("words", textpage=tp):
+            if not w.strip():
+                continue
+            r = pymupdf.Rect(x0, y0, x1, y1)
+            page.insert_text((r.x0, r.y1 - 0.2 * r.height), w,
+                             fontsize=_fit_size(w, r.width, r.height),
+                             fontname="helv", render_mode=3)
+            n += 1
+        if rot:
+            page.set_rotation(rot)
+        return n
 
     def do(self, doc):
         if self._bk is None:
             self._bk = _backup(doc, self.pages)
-        self.words = 0
-        for i in self.pages:
-            page = doc[i]
-            rot = page.rotation
-            if rot:  # OCR en espacio sin rotar: la imagen escaneada está derecha ahí
-                page.set_rotation(0)
-            tp = page.get_textpage_ocr(language=self.language, dpi=self.dpi, full=True,
-                                       tessdata=self.tessdata)
-            words = page.get_text("words", textpage=tp)
-            for x0, y0, x1, y1, w, *_ in words:
-                if not w.strip():
-                    continue
-                r = pymupdf.Rect(x0, y0, x1, y1)
-                page.insert_text((r.x0, r.y1 - 0.2 * r.height), w,
-                                 fontsize=_fit_size(w, r.width, r.height),
-                                 fontname="helv", render_mode=3)
-                self.words += 1
-            if rot:
-                page.set_rotation(rot)
+        if self._after is not None:
+            _restore(doc, self._after, self.pages)
+            return
+        self.words = sum(self.ocr_page(doc, i) for i in self.pages)
+        self._after = _backup(doc, self.pages)
 
     def undo(self, doc):
         _restore(doc, self._bk, self.pages)
 
 
 def ocr_pages(svc, pages=None, language: str = "spa+eng", tessdata: str | None = None,
-              dpi: int = 300, force: bool = False) -> int:
-    """Hace OCR de las páginas (por defecto, las que solo tienen imagen). Devuelve nº de palabras."""
+              dpi: int = 300, force: bool = False, progress=None, cancel=None) -> int:
+    """OCR de las páginas (por defecto, las que solo tienen imagen) como UN paso de deshacer.
+
+    progress(hechas, total) se llama tras cada página; si cancel() devuelve True se restauran
+    las páginas procesadas y se lanza OcrCancelled. El bloqueo del documento se libera entre
+    páginas para que la interfaz pueda seguir renderizando.
+    """
     td = find_tessdata(tessdata)
     idx = range(svc.page_count) if pages is None else pages
     todo = [i for i in idx if force or page_needs_ocr(svc, i)]
     if not todo:
         return 0
     cmd = _OcrPages(todo, language, td, dpi)
-    svc._run(cmd)
+    with svc._lock:
+        cmd._bk = _backup(svc._require(), todo)
+    done: list[int] = []
+    try:
+        for n, i in enumerate(todo, 1):
+            if cancel and cancel():
+                raise OcrCancelled("OCR cancelado.")
+            with svc._lock:
+                cmd.words += cmd.ocr_page(svc._require(), i)
+            done.append(i)
+            if progress:
+                progress(n, len(todo))
+    except BaseException:
+        with svc._lock:
+            doc = svc._require()
+            for i in done:
+                k = todo.index(i)
+                doc.delete_page(i)
+                doc.insert_pdf(cmd._bk, from_page=k, to_page=k,
+                               start_at=i if i < doc.page_count else -1)
+        raise
+    with svc._lock:
+        cmd._after = _backup(svc._require(), todo)
+        h = svc._history  # registrar sin re-ejecutar do() (equivale a History.execute)
+        h._undo.append(cmd)
+        h._redo.clear()
+        if len(h._undo) > h.limit:
+            h._undo.pop(0)
+        svc._modified = True
     return cmd.words
 
 

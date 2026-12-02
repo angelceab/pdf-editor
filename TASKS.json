@@ -274,7 +274,7 @@
       "id": "T-108",
       "phase": 2,
       "agent": "Nexus",
-      "status": "ACTIVA",
+      "status": "COMPLETADO",
       "goal": "QA-006 (_fit_size: texto OCR reemplazado no debe salir del bbox) + TextSpan.ocr: bool (detecta capa invisible, render mode 3, también de otros programas) + ocr_pages como un solo paso de deshacer",
       "files": [
         "src/pdfeditor/core/ocr.py",
@@ -290,7 +290,7 @@
       "id": "T-109",
       "phase": 2,
       "agent": "Pixel",
-      "status": "EN_ESPERA",
+      "status": "ACTIVA",
       "goal": "Usar TextSpan.ocr para elegir replace_ocr_word vs edit_span al reabrir PDFs con OCR",
       "files": [
         "src/pdfeditor/ui/text_tool.py",

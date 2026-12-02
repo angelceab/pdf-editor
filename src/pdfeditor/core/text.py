@@ -32,6 +32,7 @@ class TextSpan:
     origin: tuple[float, float]
     view_bbox: tuple[float, float, float, float]
     direction: tuple[float, float]
+    ocr: bool = False  # texto invisible (render mode 3): capa OCR, propia o de otro programa
 
     @property
     def bold(self) -> bool:
@@ -48,6 +49,13 @@ class TextSpan:
 
 def _rgb(srgb: int) -> tuple[float, float, float]:
     return (((srgb >> 16) & 255) / 255, ((srgb >> 8) & 255) / 255, (srgb & 255) / 255)
+
+
+def _invisible(s: dict) -> bool:
+    cf = s.get("char_flags")
+    if cf is not None:
+        return not cf & (16 | 32)  # ni relleno ni trazo
+    return s.get("alpha", 255) == 0
 
 
 def extract_spans(svc, page: int) -> list[TextSpan]:
@@ -70,7 +78,7 @@ def extract_spans(svc, page: int) -> list[TextSpan]:
                 out.append(TextSpan(
                     page, bi, li, si, s["text"], s["font"], round(s["size"], 2),
                     _rgb(s["color"]), s["flags"], tuple(r), tuple(s["origin"]),
-                    tuple((r * rot).normalize()), tuple(ln["dir"])))
+                    tuple((r * rot).normalize()), tuple(ln["dir"]), _invisible(s)))
     return out
 
 
