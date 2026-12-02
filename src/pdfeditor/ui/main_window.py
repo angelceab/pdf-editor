@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (QApplication, QComboBox, QDockWidget, QFileDialog
                                QMenu, QPushButton, QSpinBox, QToolButton)
 
 from .assemble_dialogs import AssembleWorker, ExtractDialog, MergeDialog, SplitDialog
-from .export_dialogs import CompressDialog, ExportImagesDialog
+from .export_dialogs import CompressDialog, ExportImagesDialog, ExportWordDialog
 from .ocr_runner import OcrWorker
 from .print_dialog import PrintPreviewDialog, PrintWorker, make_print_dialog, pages_from_dialog
 from .properties import PropertiesPanel
@@ -123,7 +123,9 @@ class MainWindow(QMainWindow):
         self.act_export_images = QAction("Exportar a imágenes…", self,
                                          triggered=lambda: self.export_images_dialog())
         export_menu = QMenu(self)
-        export_menu.addActions([self.act_compress, self.act_export_images])
+        self.act_export_word = QAction("Exportar a Word…", self,
+                                       triggered=lambda: self.export_word_dialog())
+        export_menu.addActions([self.act_compress, self.act_export_images, self.act_export_word])
         self.export_button = QToolButton(text="Exportar", menu=export_menu,
                                          popupMode=QToolButton.ToolButtonPopupMode.InstantPopup,
                                          toolTip="Comprimir o exportar a imágenes (crea archivos nuevos)")
@@ -191,7 +193,8 @@ class MainWindow(QMainWindow):
                   self.act_save, self.act_delete, self.act_rotate, *self.tool_actions.values(),
                   self.act_ocr, self.act_undo, self.act_redo, self.act_open,
                   self.act_print, self.act_preview, self.act_split, self.act_extract,
-                  self.act_merge, self.act_compress, self.act_export_images):
+                  self.act_merge, self.act_compress, self.act_export_images,
+                  self.act_export_word):
             w.setEnabled(has or w in (self.act_open, self.act_merge))
         self.act_undo.setEnabled(has and bool(getattr(self.doc, "can_undo", False)))
         self.act_redo.setEnabled(has and bool(getattr(self.doc, "can_redo", False)))
@@ -204,7 +207,7 @@ class MainWindow(QMainWindow):
             for w in (self.act_save, self.act_delete, self.act_rotate, self.act_ocr, self.act_open,
                       self.act_undo, self.act_redo, self.act_print, self.act_preview,
                       self.act_merge, self.act_split, self.act_extract,
-                      self.act_compress, self.act_export_images,
+                      self.act_compress, self.act_export_images, self.act_export_word,
                       *self.tool_actions.values()):
                 w.setEnabled(False)
 
@@ -610,6 +613,12 @@ class MainWindow(QMainWindow):
         pages = self.thumbs.selected_rows() if pages is None else pages
         return self._run_dialog(ExportImagesDialog(self.doc, self._path, pages, self), exec_dialog)
 
+    def export_word_dialog(self, pages: list[int] | None = None, exec_dialog: bool = True):
+        if self.doc is None or self.ocr_busy():
+            return None
+        pages = self.thumbs.selected_rows() if pages is None else pages
+        return self._run_dialog(ExportWordDialog(self.doc, self._path, pages, self), exec_dialog)
+
     def run_assemble(self, fn, ok_msg, with_progress: bool = False) -> bool:
         """Crea archivos nuevos en segundo plano; el documento abierto no cambia."""
         if self.ocr_busy():
@@ -619,7 +628,7 @@ class MainWindow(QMainWindow):
         w.failed.connect(lambda m: (self._assemble_end("No se creó ningún archivo."),
                                     QMessageBox.warning(self, "No se pudo completar", m)))
         w.cancelled.connect(lambda: self._assemble_end(
-            "Exportación cancelada; se borraron los archivos parciales."))
+            "Exportación cancelada; no se dejaron archivos a medias."))
         w.progress.connect(lambda d, t: (self.ocr_bar.setRange(0, t), self.ocr_bar.setValue(d)))
         self._assemble_worker = w
         self.set_tool(None)

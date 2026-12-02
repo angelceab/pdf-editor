@@ -132,7 +132,7 @@ class _Base(QDialog):
 
     def _check_dest_file(self, dst: str) -> str | None:
         if not dst.strip():
-            return "Elige dónde guardar el PDF nuevo."
+            return "Elige dónde guardar el archivo nuevo."
         if Path(dst).exists() and not self._overwrite(dst):
             return f"{Path(dst).name} ya existe; elige otro nombre."
         return None

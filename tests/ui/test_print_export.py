@@ -200,3 +200,36 @@ def test_export_images_cancel_cleans_up(win, qtbot, tmp_path):
     assert "cancelada" in win.statusBar().currentMessage()
     assert not any((tmp_path / "x").glob("*.png"))
     assert win.ocr_cancel.text() == "Cancelar OCR"
+
+
+# ---- Exportar a Word (core/export_docx.py, T-203) ------------------------------------
+def test_export_word_dialog(win, qtbot, tmp_path):
+    import zipfile
+    dlg = win.export_word_dialog(pages=[], exec_dialog=False)
+    assert "puede variar" in dlg.findChild(type(dlg.info), "word_notice").text()
+    assert "4 página" in dlg.info.text()
+    dlg.ranges.setText("1-2")
+    dlg.dest.setText(str(tmp_path / "doc"))  # se completa la extensión
+    assert "Word" in _run_job(win, qtbot, dlg)
+    out = tmp_path / "doc.docx"
+    xml = zipfile.ZipFile(out).read("word/document.xml").decode()
+    assert "Pagina 1" in xml and "Pagina 2" in xml and "Pagina 3" not in xml
+    dlg = win.export_word_dialog(pages=[], exec_dialog=False)
+    dlg.dest.setText(str(out))
+    dlg.accept()
+    assert dlg.result() != dlg.DialogCode.Accepted and "ya existe" in dlg.error.text()
+
+
+def test_export_word_unavailable_shows_error(win, qtbot, tmp_path, monkeypatch):
+    from pdfeditor.core import export_docx
+
+    def boom():
+        raise export_docx.DocxUnavailable("El conversor a Word no está disponible: prueba")
+    monkeypatch.setattr(export_docx, "_converter", boom)
+    warned = []
+    monkeypatch.setattr("pdfeditor.ui.main_window.QMessageBox.warning", lambda *a: warned.append(a[2]))
+    dlg = win.export_word_dialog(pages=[], exec_dialog=False)
+    dlg.dest.setText(str(tmp_path / "x.docx"))
+    _run_job(win, qtbot, dlg)
+    assert warned and "no está disponible" in warned[0]
+    assert not (tmp_path / "x.docx").exists() and win.act_export_word.isEnabled()

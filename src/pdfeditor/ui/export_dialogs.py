@@ -8,10 +8,10 @@ from __future__ import annotations
 from functools import partial
 from pathlib import Path
 
-from PySide6.QtWidgets import (QButtonGroup, QComboBox, QFormLayout, QLabel, QLineEdit,
+from PySide6.QtWidgets import (QButtonGroup, QFileDialog, QComboBox, QFormLayout, QLabel, QLineEdit,
                                QRadioButton, QSpinBox, QVBoxLayout)
 
-from ..core import assemble, export
+from ..core import assemble, export, export_docx
 from .assemble_dialogs import _Base, _default_name, format_ranges, snapshot
 
 LEVELS = (("sin_perdida", "Sin pérdida", "Limpia y recomprime; la calidad no cambia."),
@@ -134,3 +134,64 @@ class ExportImagesDialog(_Base):
                      self.dpi.value(), self.ranges.text().strip() or None,
                      stem=self.stem.text().strip())
         return fn, f"{{n}} imagen(es) exportada(s) a {folder}", True
+
+
+class ExportWordDialog(_Base):
+    """PDF -> .docx (core/export_docx.py, T-203). Avisa que el diseño puede variar."""
+    title = "Exportar a Word"
+
+    def __init__(self, doc, doc_path=None, selected=(), parent=None):
+        super().__init__(parent)
+        self.doc, self.page_count = doc, doc.page_count
+        base = Path(doc_path) if doc_path else None
+        form = QFormLayout()
+        self.ranges = QLineEdit(format_ranges(selected) if len(selected) > 1 else "",
+                                placeholderText="Todas (o p. ej. 1-3,5)")
+        self.dest = QLineEdit(str(base.with_suffix(".docx")) if base else "",
+                              placeholderText="Documento de Word nuevo (.docx)")
+        self.info = QLabel(objectName="word_info")
+        form.addRow(f"Páginas (de {self.page_count}):", self.ranges)
+        form.addRow("", self.info)
+        form.addRow("Guardar como:", self._dest_row(self.dest, True, "Guardar como Word"))
+        self.lay.addLayout(form)
+        notice = QLabel(export_docx.DOCX_NOTICE, wordWrap=True, objectName="word_notice")
+        self.lay.addWidget(notice)
+        self.lay.addWidget(QLabel("Las páginas escaneadas sin OCR salen como imagen.",
+                                  enabled=False))
+        self._finish_layout("Exportar")
+        self.ranges.textChanged.connect(self._update_info)
+        self._update_info()
+
+    def _browse(self, edit, save, caption):
+        p, _ = QFileDialog.getSaveFileName(self, caption, edit.text(), "Documento de Word (*.docx)")
+        if p:
+            if not p.lower().endswith(".docx"):
+                p += ".docx"
+            self._confirmed = p
+            edit.setText(p)
+
+    def _update_info(self, *a):
+        spec = self.ranges.text().strip()
+        try:
+            n = len(assemble.parse_ranges(spec, self.page_count)) if spec else self.page_count
+            self.info.setText(f"{n} página(s) a convertir")
+        except ValueError as exc:
+            self.info.setText(str(exc))
+
+    def validate(self):
+        spec = self.ranges.text().strip()
+        if spec:
+            try:
+                assemble.parse_ranges(spec, self.page_count)
+            except ValueError as exc:
+                return str(exc)
+        dst = self.dest.text().strip()
+        if dst and not dst.lower().endswith(".docx"):
+            self.dest.setText(dst + ".docx")
+        return self._check_dest_file(self.dest.text())
+
+    def job(self):
+        dst = self.dest.text()
+        fn = partial(export_docx.export_docx, snapshot(self.doc), dst,
+                     self.ranges.text().strip() or None, overwrite=self._overwrite(dst))
+        return fn, f"Documento de Word creado: {Path(dst).name}", True
