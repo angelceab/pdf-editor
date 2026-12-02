@@ -200,7 +200,7 @@
       "id": "T-104",
       "phase": 2,
       "agent": "Nexus",
-      "status": "ACTIVA",
+      "status": "COMPLETADO",
       "goal": "OCR offline con Tesseract (spa+eng) vía PyMuPDF: capa de texto invisible; editar texto OCR = cubrir bbox con color de fondo muestreado + insertar texto",
       "files": [
         "src/pdfeditor/core/ocr.py",
