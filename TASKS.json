@@ -251,7 +251,7 @@
       "id": "T-107",
       "phase": 2,
       "agent": "Iris",
-      "status": "EN_ESPERA",
+      "status": "ACTIVA_PARCIAL",
       "goal": "QA fase 2 + empaquetar Tesseract y tessdata en el portable + licencias",
       "files": [
         "tests/qa/*",
@@ -266,7 +266,8 @@
         "T-105",
         "T-106"
       ],
-      "accept": "Pruebas de fidelidad visual fuera de lo editado; build con OCR funcionando offline"
+      "accept": "Pruebas de fidelidad visual fuera de lo editado; build con OCR funcionando offline",
+      "notes": "Parte A ya (en paralelo a T-102): fixtures fase 2 (texto con fuente embebida completa/subset, escaneado con texto conocido) y empaquetar Tesseract + tessdata spa/eng en build Windows. Parte B (QA final) al cerrar T-106."
     }
   ],
   "order_phase2": [
