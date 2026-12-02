@@ -1,7 +1,6 @@
 """Mide apertura y RAM de un PDF en un proceso limpio. Uso: measure_open.py <pdf>
-Imprime JSON. RSS leído de /proc/self/status (Linux), pico con resource.ru_maxrss."""
+Imprime JSON. RSS: /proc/self/status en Linux, GetProcessMemoryInfo en Windows."""
 import json
-import resource
 import sys
 import time
 import tracemalloc
@@ -10,11 +9,41 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
 
-def rss_mb() -> float:
-    for line in open("/proc/self/status"):
-        if line.startswith("VmRSS:"):
-            return int(line.split()[1]) / 1024
-    return -1.0
+if sys.platform == "win32":
+    import ctypes
+    from ctypes import wintypes
+
+    class _PMC(ctypes.Structure):
+        _fields_ = [("cb", wintypes.DWORD), ("PageFaultCount", wintypes.DWORD),
+                    ("PeakWorkingSetSize", ctypes.c_size_t), ("WorkingSetSize", ctypes.c_size_t),
+                    ("QuotaPeakPagedPoolUsage", ctypes.c_size_t), ("QuotaPagedPoolUsage", ctypes.c_size_t),
+                    ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t), ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+                    ("PagefileUsage", ctypes.c_size_t), ("PeakPagefileUsage", ctypes.c_size_t)]
+
+    def _pmc() -> _PMC:
+        c = _PMC()
+        c.cb = ctypes.sizeof(c)
+        k32 = ctypes.WinDLL("kernel32")
+        k32.GetCurrentProcess.restype = wintypes.HANDLE
+        ctypes.WinDLL("psapi").GetProcessMemoryInfo(k32.GetCurrentProcess(), ctypes.byref(c), c.cb)
+        return c
+
+    def rss_mb() -> float:
+        return _pmc().WorkingSetSize / 1024 / 1024
+
+    def peak_mb() -> float:
+        return _pmc().PeakWorkingSetSize / 1024 / 1024
+else:
+    import resource
+
+    def rss_mb() -> float:
+        for line in open("/proc/self/status"):
+            if line.startswith("VmRSS:"):
+                return int(line.split()[1]) / 1024
+        return -1.0
+
+    def peak_mb() -> float:
+        return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
 
 
 from pdfeditor.core.document import DocumentService  # noqa: E402
@@ -47,6 +76,6 @@ print(json.dumps({
     "rss_after_open_mb": round(after_open, 1),
     "rss_after_3_renders_mb": round(after_render, 1),
     "rss_after_all_thumbs_mb": round(after_all, 1),
-    "rss_peak_mb": round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024, 1),
+    "rss_peak_mb": round(peak_mb(), 1),
     "tracemalloc_python_peak_mb": round(py_peak, 2),
 }))
