@@ -8,8 +8,10 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QAction, QActionGroup, QKeySequence
 from PySide6.QtWidgets import (QApplication, QComboBox, QDockWidget, QFileDialog,
                                QInputDialog, QLabel, QLineEdit, QListWidget,
-                               QListWidgetItem, QMainWindow, QMessageBox, QSpinBox)
+                               QListWidgetItem, QMainWindow, QMessageBox, QProgressBar,
+                               QPushButton, QSpinBox)
 
+from .ocr_runner import OcrWorker
 from .properties import PropertiesPanel
 from .shapes_tool import ShapeTool
 from .text_tool import TextTool
@@ -113,6 +115,7 @@ class MainWindow(QMainWindow):
         tb.addSeparator()
         tb.addAction(self.act_theme)
 
+        self.addToolBarBreak()  # segunda fila: no cabe todo en 1280 px
         tools = self.addToolBar("Herramientas")
         tools.setObjectName("toolbar_tools")
         tools.setMovable(False)
@@ -129,13 +132,25 @@ class MainWindow(QMainWindow):
             self.tool_group.addAction(a)
             tools.addAction(a)
             self.tool_actions[mode] = a
+        tools.addSeparator()
+        self.act_ocr = QAction("Reconocer texto (OCR)", self, triggered=self.run_ocr,
+                               toolTip="Hace buscable y editable el texto de páginas escaneadas")
+        tools.addAction(self.act_ocr)
+
+        self.ocr_bar = QProgressBar(maximumWidth=220, textVisible=True)
+        self.ocr_cancel = QPushButton("Cancelar OCR", clicked=self.cancel_ocr)
+        for w in (self.ocr_bar, self.ocr_cancel):
+            self.statusBar().addPermanentWidget(w)
+            w.hide()
+        self._ocr_worker: OcrWorker | None = None
 
     def _update_state(self) -> None:
         has = self.doc is not None
         n = self.doc.page_count if has else 0
         for w in (self.act_zoom_in, self.act_zoom_out, self.zoom_box, self.page_spin,
-                  self.act_save, self.act_delete, self.act_rotate, *self.tool_actions.values()):
-            w.setEnabled(has)
+                  self.act_save, self.act_delete, self.act_rotate, *self.tool_actions.values(),
+                  self.act_ocr, self.act_undo, self.act_redo, self.act_open):
+            w.setEnabled(has or w is self.act_open)
         self.act_undo.setEnabled(has and bool(getattr(self.doc, "can_undo", False)))
         self.act_redo.setEnabled(has and bool(getattr(self.doc, "can_redo", False)))
         if has and self._path:
@@ -143,6 +158,10 @@ class MainWindow(QMainWindow):
             self.setWindowTitle(f"{Path(self._path).name}{mod} — PDF Editor")
         self.page_spin.setMaximum(max(1, n))
         self.page_total.setText(f" / {n} ")
+        if self.ocr_busy():  # durante el OCR solo se navega y se hace zoom
+            for w in (self.act_save, self.act_delete, self.act_rotate, self.act_ocr, self.act_open,
+                      self.act_undo, self.act_redo, *self.tool_actions.values()):
+                w.setEnabled(False)
 
     # ---- archivo -----------------------------------------------------
     def open_dialog(self) -> None:
@@ -201,7 +220,7 @@ class MainWindow(QMainWindow):
 
     # ---- operaciones de página --------------------------------------
     def _mutate(self, fn, keep_page: int | None = None) -> bool:
-        if self.doc is None:
+        if self.doc is None or self.ocr_busy():
             return False
         if getattr(self.doc, "has_signatures", False) and not getattr(self, "_sig_ack", False):
             ans = QMessageBox.question(
@@ -266,6 +285,9 @@ class MainWindow(QMainWindow):
         raise ValueError(action)
 
     def closeEvent(self, e):
+        if self.ocr_busy():
+            self._ocr_worker.cancel()
+            self._ocr_worker.wait()
         if self.doc is not None and getattr(self.doc, "is_modified", False):
             ans = QMessageBox.question(
                 self, "Cambios sin guardar", "Hay cambios sin guardar. ¿Salir de todos modos?")
@@ -340,6 +362,67 @@ class MainWindow(QMainWindow):
         elif mode is None:
             for a in self.tool_actions.values():
                 a.setChecked(False)
+
+    # ---- OCR (T-106) -------------------------------------------------
+    def ocr_busy(self) -> bool:
+        return getattr(self, "_ocr_worker", None) is not None
+
+    def run_ocr(self, pages: list[int] | None = None, tessdata: str | None = None) -> bool:
+        from ..core import ocr as core_ocr
+
+        if self.doc is None or self.ocr_busy():
+            return False
+        if pages is None:
+            pages = [i for i in range(self.doc.page_count) if core_ocr.page_needs_ocr(self.doc, i)]
+        if not pages:
+            self.statusBar().showMessage("No hay páginas escaneadas que necesiten OCR.", 5000)
+            return False
+        if not self._confirm_edit():
+            return False
+        self.set_tool(None)
+        w = OcrWorker(self.doc, pages, tessdata=tessdata, parent=self)
+        w.progress.connect(self._ocr_progress)
+        w.succeeded.connect(self._ocr_done)
+        w.cancelled.connect(lambda: self._ocr_end("OCR cancelado; no se hicieron cambios."))
+        w.failed.connect(self._ocr_failed)
+        self._ocr_worker = w
+        self.ocr_bar.setRange(0, len(pages))
+        self.ocr_bar.setValue(0)
+        self.ocr_bar.setFormat("OCR %v/%m páginas")
+        self.ocr_bar.show()
+        self.ocr_cancel.setEnabled(True)
+        self.ocr_cancel.show()
+        self._update_state()
+        w.start()
+        return True
+
+    def cancel_ocr(self) -> None:
+        if self._ocr_worker is not None:
+            self._ocr_worker.cancel()
+            self.ocr_cancel.setEnabled(False)
+            self.statusBar().showMessage("Cancelando OCR…")
+
+    def _ocr_progress(self, done: int, total: int) -> None:
+        self.ocr_bar.setValue(done)
+
+    def _ocr_done(self, pages: list, words: int) -> None:
+        self.text_tool.ocr_pages.update(pages)
+        self._ocr_end(f"OCR terminado: {words} palabras en {len(pages)} página(s). "
+                      "Usa «Editar texto» para corregirlas.")
+
+    def _ocr_failed(self, msg: str) -> None:
+        self._ocr_end("OCR no realizado.")
+        QMessageBox.warning(self, "OCR no realizado", msg)
+
+    def _ocr_end(self, msg: str) -> None:
+        w, self._ocr_worker = self._ocr_worker, None
+        if w is not None:
+            w.wait()
+            w.deleteLater()
+        self.ocr_bar.hide()
+        self.ocr_cancel.hide()
+        self._refresh(self.viewer.current_page())
+        self.statusBar().showMessage(msg, 8000)
 
     def _confirm_edit(self) -> bool:
         if getattr(self.doc, "has_signatures", False) and not getattr(self, "_sig_ack", False):

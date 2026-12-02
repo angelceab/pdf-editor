@@ -15,6 +15,7 @@ from PySide6.QtCore import QEvent, QObject, QRect, Qt, Signal
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import QFrame, QLineEdit
 
+from ..core import ocr as core_ocr
 from ..core import text as core_text
 
 HIT_TOL_PT = 1.5
@@ -45,6 +46,7 @@ class TextTool(QObject):
         self.active = False
         self.selected: core_text.TextSpan | None = None
         self._spans_cache: dict[int, list] = {}
+        self.ocr_pages: set[int] = set()   # páginas cuyo texto viene del OCR (T-106)
         vp = viewer.viewport()
         self._hover = QFrame(vp)
         self._hover.setStyleSheet("border: 1px dashed #2f81f7; background: rgba(47,129,247,30);")
@@ -127,6 +129,12 @@ class TextTool(QObject):
         if self.selected is None or not self.confirm_edit():
             return False
         span = self.selected
+        word = self._ocr_word(span) if span.page in self.ocr_pages else None
+        if word is not None:  # texto OCR: tapar con el fondo y escribir con la tinta
+            core_ocr.replace_ocr_word(self.doc, word, text)
+            self.invalidate()
+            self.changed.emit()
+            return True
         res = core_text.edit_span(self.doc, span, text)
         if res.substituted and text:
             self.fontSubstituted.emit(span.font.split("+")[-1], res.font)
@@ -138,6 +146,14 @@ class TextTool(QObject):
         return self.edit_selected("")
 
     # ---- interno -----------------------------------------------------
+    def _ocr_word(self, span):
+        cx, cy = (span.bbox[0] + span.bbox[2]) / 2, (span.bbox[1] + span.bbox[3]) / 2
+        for w in core_ocr.ocr_words(self.doc, span.page):
+            x0, y0, x1, y1 = w.bbox
+            if x0 <= cx <= x1 and y0 <= cy <= y1 and w.text.strip() == span.text.strip():
+                return w
+        return None
+
     def _commit(self, text: str) -> None:
         span = self.selected
         self.close_editor()

@@ -97,3 +97,96 @@ def test_select_empty_area_clears_selection(env, qtbot):
     assert tool.selected
     qtbot.mouseClick(v.viewport(), Qt.MouseButton.LeftButton, pos=_px(v, 400, 600))
     assert tool.selected is None
+
+
+# ---- botón de OCR (T-106) ---------------------------------------------
+from PySide6.QtWidgets import QMainWindow  # noqa: E402
+
+from pdfeditor.core import ocr as core_ocr  # noqa: E402
+from pdfeditor.core import text as core_text  # noqa: E402
+from pdfeditor.ui.main_window import MainWindow  # noqa: E402
+
+
+class _Win(MainWindow):
+    closeEvent = QMainWindow.closeEvent  # sin diálogo modal en el teardown
+
+
+@pytest.fixture
+def scan_win(qtbot, pdf_scanned_text):
+    w = _Win(DocumentService)
+    qtbot.addWidget(w)
+    w.show()
+    qtbot.waitExposed(w)
+    assert w.open_file(str(pdf_scanned_text))
+    return w
+
+
+def _words(doc, page=0):
+    return " ".join(x.text for x in core_ocr.ocr_words(doc, page))
+
+
+def test_ocr_button_runs_in_background_with_progress(scan_win, qtbot):
+    from conftest import SCAN_TEXT
+    w = scan_win
+    assert w.act_ocr.isEnabled() and core_ocr.page_needs_ocr(w.doc, 0)
+    with qtbot.waitSignal(w.ocr_bar.valueChanged, timeout=60000):
+        assert w.run_ocr()
+        assert w.ocr_busy() and w.ocr_bar.isVisible() and w.ocr_cancel.isVisible()
+        assert not w.act_save.isEnabled() and not w.tool_actions["rect"].isEnabled()
+        w.viewer.zoom_in()  # la UI sigue respondiendo durante el OCR
+    qtbot.waitUntil(lambda: not w.ocr_busy(), timeout=60000)
+    assert not w.ocr_bar.isVisible() and w.act_save.isEnabled()
+    for word in " ".join(SCAN_TEXT).split():
+        assert word in _words(w.doc)
+    assert "OCR terminado" in w.statusBar().currentMessage()
+    assert w.undo() and _words(w.doc) == ""
+
+
+def test_ocr_cancel_leaves_document_untouched(scan_win, qtbot):
+    w = scan_win
+    path = w._path
+    for _ in range(3):  # 4 páginas escaneadas
+        w.doc.insert_pages_from(path, w.doc.page_count)
+    w._refresh(0)
+    assert w.doc.page_count == 4
+    with qtbot.waitSignal(w.ocr_bar.valueChanged, timeout=60000):
+        w.run_ocr()
+    w.cancel_ocr()  # tras al menos una página procesada
+    assert w.ocr_bar.value() < 4
+    qtbot.waitUntil(lambda: not w.ocr_busy(), timeout=60000)
+    assert all(core_ocr.page_needs_ocr(w.doc, i) for i in range(w.doc.page_count))
+    assert "cancelado" in w.statusBar().currentMessage()
+
+
+def test_ocr_missing_models_shows_warning(scan_win, qtbot, monkeypatch, tmp_path):
+    from PySide6.QtWidgets import QMessageBox
+    shown = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a, **k: shown.append(a[1]))
+    monkeypatch.delenv("TESSDATA_PREFIX", raising=False)
+    monkeypatch.setattr(core_ocr, "_REPO_TESSDATA", tmp_path / "nada")
+    assert scan_win.run_ocr(tessdata=str(tmp_path / "nada"))
+    qtbot.waitUntil(lambda: not scan_win.ocr_busy(), timeout=30000)
+    assert shown == ["OCR no realizado"] and not scan_win.doc.can_undo
+
+
+def test_no_scanned_pages_message(qtbot, pdf_normal):
+    w = _Win(DocumentService)
+    qtbot.addWidget(w)
+    w.open_file(str(pdf_normal))
+    assert w.run_ocr() is False and "No hay páginas" in w.statusBar().currentMessage()
+
+
+def test_edit_ocr_word_uses_ocr_replace(scan_win, qtbot):
+    w = scan_win
+    w.run_ocr()
+    qtbot.waitUntil(lambda: not w.ocr_busy(), timeout=60000)
+    w.tool_actions["edit_text"].trigger()
+    span = next(s for s in core_text.extract_spans(w.doc, 0) if s.text.strip() == "150")
+    x0, y0, x1, y1 = span.view_bbox
+    pos = w.viewer.to_viewport(0, (x0 + x1) / 2, (y0 + y1) / 2).toPoint()
+    qtbot.mouseDClick(w.viewer.viewport(), Qt.MouseButton.LeftButton, pos=pos)
+    assert w.text_tool.editor.isVisible()
+    w.text_tool.editor.setText("200")
+    qtbot.keyClick(w.text_tool.editor, Qt.Key.Key_Return)
+    txt = w.doc._require()[0].get_text()
+    assert "200" in txt and "150" not in txt
