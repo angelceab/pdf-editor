@@ -1,6 +1,6 @@
 # PDF Editor — Estado del proyecto
 
-Fase actual: 3 (unir/dividir/extraer, comprimir, exportar imágenes y Word, imprimir). Fase 2 validada 02/12/2026 (v0.2.0-preview). Activas: T-201 (Nexus), T-205 imprimir (Pixel), T-206A (Iris).
+Fase actual: 3. Completadas: T-201, T-202, T-204, T-206A, imprimir y comprimir/exportar imágenes de T-205. Activa: T-203 Word (Nexus). Luego: diálogo Word (Pixel), T-206B (Iris).
 
 ## Roles
 - Atlas: arquitecto/coordinador (TASKS.json, este archivo, interfaces)
@@ -25,6 +25,7 @@ Python 3.11, PyMuPDF (AGPL), PySide6 (LGPL), pytest, PyInstaller (--onedir porta
 - D4 (definitiva): GitHub se conecta en el chat privado de Angel con Iris; Iris crea el repo público y ejecuta el build Windows (T-006). Nadie más lo reabre.
 - D5: OCR offline con Tesseract (Apache-2.0) empaquetado; editar texto escaneado = cubrir región + insertar texto nuevo (no se recupera la fuente exacta). Formas y texto nuevo como anotaciones editables, aplanables al guardar.
 - D6 (Angel, 02/12): sin tiempos muertos. Cada reporte termina con "Continúa: @Agente — T-xxx". El siguiente arranca sin esperar a que Angel pregunte. Se permite trabajo en paralelo si no hay dependencia.
+- D7 (02/12): exportar a Word con pdf2docx (MIT), conserva tablas; excluir FFmpeg de OpenCV (portable ~+53 MB). Opción ligera descartada.
 
 ## Fase 1 — criterio de salida
 Abrir PDF, ver páginas con zoom y miniaturas, rotar/eliminar/insertar/reordenar páginas, deshacer/rehacer, guardar como; pruebas en verde; build portable que arranca en Windows sin Python.

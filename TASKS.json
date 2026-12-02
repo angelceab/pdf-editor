@@ -363,7 +363,7 @@
       "id": "T-203",
       "phase": 3,
       "agent": "Nexus",
-      "status": "EN_ESPERA",
+      "status": "ACTIVA",
       "goal": "Exportar a Word (.docx) con pdf2docx en segundo plano, con progreso y cancelación; aviso de que el diseño puede variar",
       "files": [
         "src/pdfeditor/core/export_docx.py",
@@ -374,13 +374,14 @@
         "T-202",
         "T-206A"
       ],
-      "accept": "normal.pdf produce .docx con su texto; sin red; cancelable"
+      "accept": "normal.pdf produce .docx con su texto; sin red; cancelable",
+      "notes": "D7: usar pdf2docx; excluir DLL FFmpeg de OpenCV en el spec (coordinar con Iris)."
     },
     {
       "id": "T-204",
       "phase": 3,
       "agent": "Pixel",
-      "status": "ACTIVA",
+      "status": "COMPLETADO",
       "goal": "Diálogos Unir / Dividir / Extraer (selección múltiple de miniaturas -> Extraer)",
       "files": [
         "src/pdfeditor/ui/assemble_dialogs.py",
@@ -396,7 +397,7 @@
       "id": "T-205",
       "phase": 3,
       "agent": "Pixel",
-      "status": "ACTIVA",
+      "status": "PARCIAL",
       "goal": "Imprimir (QPrintDialog + vista previa, rango, ajustar a página, render a ppp de impresora, en segundo plano) ya; luego diálogos Comprimir y Exportar (imágenes/Word) cuando estén T-202/T-203",
       "files": [
         "src/pdfeditor/ui/print_dialog.py",
@@ -411,7 +412,7 @@
       "id": "T-206A",
       "phase": 3,
       "agent": "Iris",
-      "status": "ACTIVA",
+      "status": "COMPLETADO",
       "goal": "Verificar licencia, tamaño y compatibilidad PyInstaller de pdf2docx (+python-docx, lxml); fixtures fase 3 (PDF con marcadores, varios PDFs para unir)",
       "files": [
         "tests/fixtures/*",
