@@ -406,7 +406,6 @@ class MainWindow(QMainWindow):
         self.ocr_bar.setValue(done)
 
     def _ocr_done(self, pages: list, words: int) -> None:
-        self.text_tool.ocr_pages.update(pages)
         self._ocr_end(f"OCR terminado: {words} palabras en {len(pages)} página(s). "
                       "Usa «Editar texto» para corregirlas.")
 

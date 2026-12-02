@@ -46,7 +46,6 @@ class TextTool(QObject):
         self.active = False
         self.selected: core_text.TextSpan | None = None
         self._spans_cache: dict[int, list] = {}
-        self.ocr_pages: set[int] = set()   # páginas cuyo texto viene del OCR (T-106)
         vp = viewer.viewport()
         self._hover = QFrame(vp)
         self._hover.setStyleSheet("border: 1px dashed #2f81f7; background: rgba(47,129,247,30);")
@@ -129,7 +128,7 @@ class TextTool(QObject):
         if self.selected is None or not self.confirm_edit():
             return False
         span = self.selected
-        word = self._ocr_word(span) if span.page in self.ocr_pages else None
+        word = self._ocr_word(span) if span.ocr else None
         if word is not None:  # texto OCR: tapar con el fondo y escribir con la tinta
             core_ocr.replace_ocr_word(self.doc, word, text)
             self.invalidate()

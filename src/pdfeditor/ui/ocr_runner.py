@@ -1,8 +1,8 @@
-"""OCR en segundo plano con progreso y cancelación (T-106).
+"""OCR en segundo plano con progreso y cancelación (T-106, T-109).
 
-Procesa página a página en un QThread (core.ocr.ocr_pages) para poder informar del
-progreso y detenerse entre páginas. Cancelar deshace las páginas ya procesadas, así
-el documento queda exactamente como estaba. La UI sigue respondiendo mientras tanto.
+Una sola llamada a core.ocr.ocr_pages(progress, cancel) en un QThread: es un único
+paso de deshacer y, al cancelar, el motor restaura las páginas (OcrCancelled).
+La UI sigue respondiendo porque el motor libera el bloqueo entre páginas.
 """
 from __future__ import annotations
 
@@ -27,31 +27,16 @@ class OcrWorker(QThread):
         self._cancel = True
 
     def run(self) -> None:
-        done: list[int] = []
-        words = 0
         try:
-            td = core_ocr.find_tessdata(self.tessdata)
-            for n, i in enumerate(self.pages, 1):
-                if self._cancel:
-                    break
-                words += core_ocr.ocr_pages(self.doc, [i], language=self.language,
-                                            tessdata=td, force=True)
-                done.append(i)
-                self.progress.emit(n, len(self.pages))
-        except core_ocr.OcrUnavailable as exc:
-            self._rollback(done)
-            self.failed.emit(f"No se encontraron los modelos de OCR.\n\n{exc}")
-            return
-        except Exception as exc:  # noqa: BLE001 - se informa al usuario
-            self._rollback(done)
-            self.failed.emit(str(exc) or type(exc).__name__)
-            return
-        if self._cancel:
-            self._rollback(done)
+            words = core_ocr.ocr_pages(self.doc, self.pages, language=self.language,
+                                       tessdata=self.tessdata, force=True,
+                                       progress=self.progress.emit,
+                                       cancel=lambda: self._cancel)
+        except core_ocr.OcrCancelled:
             self.cancelled.emit()
+        except core_ocr.OcrUnavailable as exc:
+            self.failed.emit(f"No se encontraron los modelos de OCR.\n\n{exc}")
+        except Exception as exc:  # noqa: BLE001 - se informa al usuario
+            self.failed.emit(str(exc) or type(exc).__name__)
         else:
-            self.succeeded.emit(done, words)
-
-    def _rollback(self, done: list[int]) -> None:
-        for _ in done:
-            self.doc.undo()
+            self.succeeded.emit(self.pages, words)

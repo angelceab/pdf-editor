@@ -168,3 +168,45 @@ def test_signed_pdf_asks_before_text_edit(qtbot, pdf_signed, monkeypatch):
     w.text_tool._select(spans[0])
     assert w.text_tool.delete_selected() is False
     assert asked and not w.doc.can_undo
+
+
+# ---- T-109: PDF reabierto con OCR guardado y OCR multipágina en un paso ---
+def _ocr_and_save(qtbot, path, out, extra_pages=0):
+    w = _Win(DocumentService)
+    qtbot.addWidget(w)
+    assert w.open_file(str(path))
+    for _ in range(extra_pages):
+        w.doc.insert_pages_from(str(path), w.doc.page_count)
+    w._refresh(0)
+    assert w.run_ocr()
+    qtbot.waitUntil(lambda: not w.ocr_busy(), timeout=60000)
+    if out is not None:
+        assert w.save_to(str(out))
+    return w
+
+
+def test_reopened_ocr_pdf_word_edit(qtbot, pdf_scanned_text, tmp_path):
+    out = tmp_path / "ocr.pdf"
+    _ocr_and_save(qtbot, pdf_scanned_text, out)
+    w = _Win(DocumentService)
+    qtbot.addWidget(w)
+    w.show()
+    qtbot.waitExposed(w)
+    assert w.open_file(str(out))
+    w.tool_actions["edit_text"].trigger()
+    span = next(s for s in core_text.extract_spans(w.doc, 0) if s.text.strip() == "150")
+    assert span.ocr
+    qtbot.mouseDClick(w.viewer.viewport(), Qt.MouseButton.LeftButton, pos=_center(w.viewer, span))
+    w.text_tool.editor.setText("200")
+    qtbot.keyClick(w.text_tool.editor, Qt.Key.Key_Return)
+    txt = w.doc._require()[0].get_text()
+    assert "200" in txt and "150" not in txt
+    assert w.undo() and "150" in w.doc._require()[0].get_text()
+
+
+def test_multipage_ocr_is_one_undo_step(qtbot, pdf_scanned_text):
+    from pdfeditor.core import ocr as core_ocr
+    w = _ocr_and_save(qtbot, pdf_scanned_text, None, extra_pages=2)
+    assert not any(core_ocr.page_needs_ocr(w.doc, i) for i in range(3))
+    assert w.undo()
+    assert all(core_ocr.page_needs_ocr(w.doc, i) for i in range(3))
