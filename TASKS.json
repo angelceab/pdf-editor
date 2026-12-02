@@ -335,7 +335,7 @@
       "id": "T-201",
       "phase": 3,
       "agent": "Nexus",
-      "status": "ACTIVA",
+      "status": "COMPLETADO",
       "goal": "Unir varios PDFs, dividir por rangos/cada N páginas y extraer páginas a un PDF nuevo; nunca sobrescribe; conserva marcadores/enlaces cuando sea posible",
       "files": [
         "src/pdfeditor/core/assemble.py",
@@ -348,7 +348,7 @@
       "id": "T-202",
       "phase": 3,
       "agent": "Nexus",
-      "status": "EN_ESPERA",
+      "status": "ACTIVA",
       "goal": "Comprimir (sin pérdida / media 150 ppp JPEG / fuerte 96 ppp) informando tamaño antes y después; exportar páginas a PNG/JPG con ppp y rango",
       "files": [
         "src/pdfeditor/core/export.py",
@@ -380,7 +380,7 @@
       "id": "T-204",
       "phase": 3,
       "agent": "Pixel",
-      "status": "EN_ESPERA",
+      "status": "ACTIVA",
       "goal": "Diálogos Unir / Dividir / Extraer (selección múltiple de miniaturas -> Extraer)",
       "files": [
         "src/pdfeditor/ui/assemble_dialogs.py",
