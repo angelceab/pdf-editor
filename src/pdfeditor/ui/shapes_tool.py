@@ -7,6 +7,8 @@ Coordenadas: siempre en puntos PDF; la conversión la hace PageViewer.
 """
 from __future__ import annotations
 
+import shiboken6
+
 from PySide6.QtCore import QEvent, QObject, QPoint, QRect, Qt, Signal
 from PySide6.QtWidgets import QInputDialog, QRubberBand
 
@@ -19,9 +21,10 @@ class ShapeTool(QObject):
     changed = Signal()                 # el documento cambió: refrescar vista
     selectionChanged = Signal(object)  # AnnSpec | None
 
-    def __init__(self, viewer, annotations, parent=None):
-        super().__init__(parent)
+    def __init__(self, viewer, annotations, confirm_edit=None, parent=None):
+        super().__init__(parent or viewer)  # vive y muere con el visor
         self.viewer, self.ann = viewer, annotations
+        self.confirm_edit = confirm_edit or (lambda: True)
         self.mode: str | None = None
         self.color = (1.0, 0.0, 0.0)
         self.fill = None
@@ -52,7 +55,7 @@ class ShapeTool(QObject):
         return None
 
     def delete_selected(self) -> bool:
-        if not self.selected:
+        if not self.selected or not self.confirm_edit():
             return False
         self.ann.delete(self.selected)
         self._select(None)
@@ -61,9 +64,15 @@ class ShapeTool(QObject):
 
     # ---- eventos -----------------------------------------------------
     def eventFilter(self, obj, ev):
+        if not shiboken6.isValid(self.viewer):  # visor en destrucción
+            return False
         if self.mode is None:
             return False
         t = ev.type()
+        if (t == QEvent.Type.ShortcutOverride and self.selected
+                and ev.key() in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace)):
+            ev.accept()
+            return True
         if t == QEvent.Type.KeyPress and ev.key() in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace):
             return self.delete_selected()
         if obj is not self.viewer.viewport():
@@ -101,7 +110,7 @@ class ShapeTool(QObject):
         x1 = (min(max(pos.x(), r.left()), r.right()) - r.x()) / s
         y1 = (min(max(pos.y(), r.top()), r.bottom()) - r.y()) / s
         if self.mode == "select":
-            if self.selected and (abs(x1 - x0) > 0.5 or abs(y1 - y0) > 0.5):
+            if self.selected and (abs(x1 - x0) > 0.5 or abs(y1 - y0) > 0.5) and self.confirm_edit():
                 self.ann.move(self.selected, x1 - x0, y1 - y0)
                 self._select(self.selected)
                 self.changed.emit()
@@ -112,6 +121,8 @@ class ShapeTool(QObject):
             rect = (x0, y0, x1, y1)
         else:
             rect = (min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1))
+        if not self.confirm_edit():
+            return True
         if self.mode == "text":
             text, ok = QInputDialog.getMultiLineText(self.viewer, "Agregar texto", "Texto:")
             if not ok or not text.strip():

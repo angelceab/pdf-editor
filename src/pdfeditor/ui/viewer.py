@@ -74,6 +74,18 @@ class PageViewer(QAbstractScrollArea):
         """Volver a leer tamaños tras cambios en el documento."""
         self.set_document(self._doc)
 
+    def refresh_pages(self) -> None:
+        """Re-renderizar tras editar contenido sin perder la posición de scroll."""
+        h, vv = self.horizontalScrollBar().value(), self.verticalScrollBar().value()
+        self._gen += 1
+        self._cache.clear()
+        self._pending.clear()
+        self._relayout()
+        self.horizontalScrollBar().setValue(h)
+        self.verticalScrollBar().setValue(vv)
+        self._on_scroll()
+        self.viewport().update()
+
     def zoom(self) -> float:
         return self._zoom
 

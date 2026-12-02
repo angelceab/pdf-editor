@@ -5,11 +5,14 @@ from pathlib import Path
 from typing import Callable
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QAction, QKeySequence
+from PySide6.QtGui import QAction, QActionGroup, QKeySequence
 from PySide6.QtWidgets import (QApplication, QComboBox, QDockWidget, QFileDialog,
                                QInputDialog, QLabel, QLineEdit, QListWidget,
                                QListWidgetItem, QMainWindow, QMessageBox, QSpinBox)
 
+from .properties import PropertiesPanel
+from .shapes_tool import ShapeTool
+from .text_tool import TextTool
 from .themes import apply_theme
 from .thumbnails import ThumbnailPanel
 from .viewer import ZOOM_MAX, ZOOM_MIN, PageViewer
@@ -43,8 +46,12 @@ class MainWindow(QMainWindow):
         d.setFeatures(QDockWidget.DockWidgetFeature.DockWidgetMovable)
         self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, d)
 
-        self.properties = QLabel("Sin selección")
-        self.properties.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignHCenter)
+        self.properties = PropertiesPanel()
+        self.properties.annotationChangeRequested.connect(self._update_annotation)
+        self.annotations = None
+        self.shape_tool = None
+        self.text_tool = None
+        self._tool_mode: str | None = None
         p = QDockWidget("Propiedades", self)
         p.setObjectName("dock_properties")
         p.setWidget(self.properties)
@@ -106,11 +113,28 @@ class MainWindow(QMainWindow):
         tb.addSeparator()
         tb.addAction(self.act_theme)
 
+        tools = self.addToolBar("Herramientas")
+        tools.setObjectName("toolbar_tools")
+        tools.setMovable(False)
+        self.tool_group = QActionGroup(self)
+        self.tool_group.setExclusionPolicy(QActionGroup.ExclusionPolicy.ExclusiveOptional)
+        self.tool_actions: dict[str, QAction] = {}
+        for mode, label, key in (("edit_text", "Editar texto", "T"), ("text", "Agregar texto", "Shift+T"),
+                                 ("select", "Seleccionar formas", "V"), ("rect", "Rectángulo", "R"),
+                                 ("ellipse", "Elipse", "E"), ("line", "Línea", "L"),
+                                 ("arrow", "Flecha", "A"), ("highlight", "Resaltar", "H")):
+            a = QAction(label, self, checkable=True, shortcut=QKeySequence(key))
+            a.toggled.connect(lambda on, m=mode: self.set_tool(m if on else None)
+                              if on or self._tool_mode == m else None)
+            self.tool_group.addAction(a)
+            tools.addAction(a)
+            self.tool_actions[mode] = a
+
     def _update_state(self) -> None:
         has = self.doc is not None
         n = self.doc.page_count if has else 0
         for w in (self.act_zoom_in, self.act_zoom_out, self.zoom_box, self.page_spin,
-                  self.act_save, self.act_delete, self.act_rotate):
+                  self.act_save, self.act_delete, self.act_rotate, *self.tool_actions.values()):
             w.setEnabled(has)
         self.act_undo.setEnabled(has and bool(getattr(self.doc, "can_undo", False)))
         self.act_redo.setEnabled(has and bool(getattr(self.doc, "can_redo", False)))
@@ -146,6 +170,7 @@ class MainWindow(QMainWindow):
         self._path = path
         self.thumbs.set_document(doc)
         self.viewer.set_document(doc)
+        self._setup_tools(doc)
         self._update_state()
         self.statusBar().showMessage(f"{doc.page_count} páginas", 4000)
         return True
@@ -197,6 +222,10 @@ class MainWindow(QMainWindow):
         return True
 
     def _refresh(self, page: int) -> None:
+        if self.text_tool is not None:
+            self.text_tool.invalidate()
+        if self.shape_tool is not None:
+            self.shape_tool._select(None)
         n = self.doc.page_count
         page = max(0, min(page, n - 1))
         self.thumbs.set_document(self.doc)
@@ -273,3 +302,67 @@ class MainWindow(QMainWindow):
 
     def _toggle_theme(self, dark: bool) -> None:
         apply_theme(QApplication.instance(), "dark" if dark else "light")
+
+    # ---- herramientas de edición (T-105 / T-106) ---------------------
+    def _setup_tools(self, doc) -> None:
+        from ..core.annotations import AnnotationService
+
+        for tool in (self.shape_tool, self.text_tool):
+            if tool is not None:
+                tool.set_mode(None) if isinstance(tool, ShapeTool) else tool.set_active(False)
+                self.viewer.viewport().removeEventFilter(tool)
+                self.viewer.removeEventFilter(tool)
+                tool.deleteLater()
+        self.annotations = AnnotationService(doc)
+        self.shape_tool = ShapeTool(self.viewer, self.annotations, self._confirm_edit, self)
+        self.shape_tool.changed.connect(self._after_content_edit)
+        self.shape_tool.selectionChanged.connect(self.properties.show_annotation)
+        self.text_tool = TextTool(self.viewer, doc, self._confirm_edit, self)
+        self.text_tool.changed.connect(self._after_content_edit)
+        self.text_tool.selectionChanged.connect(self.properties.show_span)
+        self.text_tool.fontSubstituted.connect(lambda orig, used: self.statusBar().showMessage(
+            f"La fuente «{orig}» no admite el texto nuevo; se usó una equivalente ({used}).", 8000))
+        self.properties.show_none()
+        self._tool_mode = None
+        for a in self.tool_actions.values():
+            a.setChecked(False)
+
+    def set_tool(self, mode: str | None) -> None:
+        if self.shape_tool is None:
+            return
+        self._tool_mode = mode
+        self.text_tool.set_active(mode == "edit_text")
+        self.shape_tool.set_mode(mode if mode not in (None, "edit_text") else None)
+        self.properties.show_none()
+        a = self.tool_actions.get(mode)
+        if a is not None and not a.isChecked():
+            a.setChecked(True)
+        elif mode is None:
+            for a in self.tool_actions.values():
+                a.setChecked(False)
+
+    def _confirm_edit(self) -> bool:
+        if getattr(self.doc, "has_signatures", False) and not getattr(self, "_sig_ack", False):
+            ans = QMessageBox.question(
+                self, "Documento firmado",
+                "Este documento tiene firmas digitales. Modificarlo las invalidará. ¿Continuar?")
+            if ans != QMessageBox.StandardButton.Yes:
+                return False
+            self._sig_ack = True
+        return True
+
+    def _after_content_edit(self) -> None:
+        self.viewer.refresh_pages()
+        self.thumbs.set_document(self.doc)
+        self._update_state()
+
+    def _update_annotation(self, ann_id: str, changes: dict) -> None:
+        if self.annotations is None or not self._confirm_edit():
+            return
+        try:
+            self.annotations.update(ann_id, **changes)
+        except Exception as exc:
+            QMessageBox.warning(self, "Operación no realizada", str(exc) or type(exc).__name__)
+            return
+        self._after_content_edit()
+        self.properties.show_annotation(self.annotations.get(ann_id))
