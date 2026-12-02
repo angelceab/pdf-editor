@@ -23,9 +23,14 @@ if sys.platform == "win32":
     def _pmc() -> _PMC:
         c = _PMC()
         c.cb = ctypes.sizeof(c)
-        k32 = ctypes.WinDLL("kernel32")
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
         k32.GetCurrentProcess.restype = wintypes.HANDLE
-        ctypes.WinDLL("psapi").GetProcessMemoryInfo(k32.GetCurrentProcess(), ctypes.byref(c), c.cb)
+        k32.GetCurrentProcess.argtypes = []
+        fn = k32.K32GetProcessMemoryInfo
+        fn.argtypes = [wintypes.HANDLE, ctypes.POINTER(_PMC), wintypes.DWORD]
+        fn.restype = wintypes.BOOL
+        if not fn(k32.GetCurrentProcess(), ctypes.byref(c), c.cb):
+            raise ctypes.WinError(ctypes.get_last_error())
         return c
 
     def rss_mb() -> float:

@@ -290,7 +290,8 @@ def test_ui_warns_on_signed_documents():
 def test_large_open_time_and_ram(pdf_large):
     """Mide en proceso limpio. Umbrales holgados; números reales a docs/QA_PHASE1.md."""
     r = subprocess.run([sys.executable, str(ROOT / "tests/qa/measure_open.py"), str(pdf_large)],
-                       capture_output=True, text=True, timeout=120, check=True)
+                       capture_output=True, text=True, timeout=120)
+    assert r.returncode == 0, r.stderr[-2000:]
     m = json.loads(r.stdout.strip().splitlines()[-1])
     print("PERF_500", m)
     assert m["pages"] == 500
