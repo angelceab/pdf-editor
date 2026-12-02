@@ -1,6 +1,6 @@
 # PDF Editor — Estado del proyecto
 
-Fase actual: 2. T-101..T-107 completadas. Cierre: T-108 (Nexus, activa) → T-109 (Pixel) → T-110 (Iris, release v0.2.0).
+Fase actual: 2 VALIDADA 02/12/2026 (176 pruebas Linux; CI Windows run 46950928904 verde incl. contenedor limpio; release v0.2.0-preview). Siguiente: prueba de aceptación de Angel con PDFs reales y elección de alcance fase 3. Equipo en espera.
 
 ## Roles
 - Atlas: arquitecto/coordinador (TASKS.json, este archivo, interfaces)
