@@ -115,6 +115,32 @@ class PageViewer(QAbstractScrollArea):
     def cache_size(self) -> int:
         return len(self._cache)
 
+    def page_rect(self, index: int) -> QRect:
+        """Rectángulo de la página en coordenadas del viewport (px)."""
+        w, h = self._sizes[index]
+        vw = self.viewport().width()
+        x_off = -self.horizontalScrollBar().value() if self._content_w > vw else 0
+        x = x_off + max(PAGE_GAP, (max(vw, self._content_w) - w) // 2)
+        return QRect(x, self._tops[index] - self.verticalScrollBar().value(), w, h)
+
+    def scale(self) -> float:
+        """px de pantalla por punto PDF."""
+        return self._zoom * SCREEN_DPI / 72.0
+
+    def page_at(self, pos) -> tuple[int, float, float] | None:
+        """(página, x_pt, y_pt) bajo un punto del viewport, o None."""
+        for i in self.visible_pages():
+            r = self.page_rect(i)
+            if r.contains(pos):
+                s = self.scale()
+                return i, (pos.x() - r.x()) / s, (pos.y() - r.y()) / s
+        return None
+
+    def to_viewport(self, index: int, x_pt: float, y_pt: float):
+        from PySide6.QtCore import QPointF
+        r, s = self.page_rect(index), self.scale()
+        return QPointF(r.x() + x_pt * s, r.y() + y_pt * s)
+
     # ---- interno -----------------------------------------------------
     def _px(self, pt: float) -> int:
         return max(1, round(pt * self._zoom * SCREEN_DPI / 72.0))
@@ -193,13 +219,8 @@ class PageViewer(QAbstractScrollArea):
         p.fillRect(self.viewport().rect(), self.palette().dark())
         if not self._tops:
             return
-        y0 = self.verticalScrollBar().value()
-        vw = self.viewport().width()
-        x_off = -self.horizontalScrollBar().value() if self._content_w > vw else 0
         for i in self.visible_pages():
-            w, h = self._sizes[i]
-            x = x_off + max(PAGE_GAP, (max(vw, self._content_w) - w) // 2)
-            r = QRect(x, self._tops[i] - y0, w, h)
+            r = self.page_rect(i)
             img = self._cache.get((i, self._zoom))
             if img is None:  # imagen de otro zoom como vista previa escalada
                 img = next((v for (k, z), v in self._cache.items() if k == i), None)
