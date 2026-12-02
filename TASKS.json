@@ -169,7 +169,7 @@
       "id": "T-102",
       "phase": 2,
       "agent": "Nexus",
-      "status": "EN_ESPERA",
+      "status": "ACTIVA",
       "goal": "Editar y borrar texto existente: redacción del span sin tocar imágenes/vectores + reinserción con la fuente original si es embebible o equivalente base14; undo/redo",
       "files": [
         "src/pdfeditor/core/text.py",
