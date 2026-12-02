@@ -1,6 +1,6 @@
 # PDF Editor — Estado del proyecto
 
-Fase actual: 1 (visor + gestión de páginas). Estado: EN CIERRE. Correcciones T-007..T-009 (Nexus) y validación Windows de T-006 pendientes.
+Fase actual: 2 (edición de texto, formas, OCR). Fase 1 VALIDADA 02/12/2026 (GitHub Actions run 46935738471, Windows limpio OK). Tarea activa: T-103 (Nexus).
 
 ## Roles
 - Atlas: arquitecto/coordinador (TASKS.json, este archivo, interfaces)

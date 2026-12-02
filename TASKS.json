@@ -1,5 +1,5 @@
 {
-  "phase": 1,
+  "phase": 2,
   "tasks": [
     {
       "id": "T-001",
@@ -185,7 +185,7 @@
       "id": "T-103",
       "phase": 2,
       "agent": "Nexus",
-      "status": "EN_ESPERA",
+      "status": "ACTIVA",
       "goal": "Agregar texto (cuadro) y formas (rectángulo, elipse, línea, flecha, resaltado) como anotaciones editables, con opción de aplanar al guardar",
       "files": [
         "src/pdfeditor/core/annotations.py",
@@ -270,9 +270,9 @@
     }
   ],
   "order_phase2": [
+    "T-103",
     "T-101",
     "T-102",
-    "T-103",
     "T-105",
     "T-104",
     "T-106",
