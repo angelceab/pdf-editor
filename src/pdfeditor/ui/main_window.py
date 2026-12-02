@@ -6,12 +6,14 @@ from typing import Callable
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QAction, QActionGroup, QKeySequence
+from PySide6.QtPrintSupport import QPrinter
 from PySide6.QtWidgets import (QApplication, QComboBox, QDockWidget, QFileDialog,
                                QInputDialog, QLabel, QLineEdit, QListWidget,
                                QListWidgetItem, QMainWindow, QMessageBox, QProgressBar,
-                               QPushButton, QSpinBox)
+                               QMenu, QPushButton, QSpinBox, QToolButton)
 
 from .ocr_runner import OcrWorker
+from .print_dialog import PrintPreviewDialog, PrintWorker, make_print_dialog, pages_from_dialog
 from .properties import PropertiesPanel
 from .shapes_tool import ShapeTool
 from .text_tool import TextTool
@@ -90,6 +92,20 @@ class MainWindow(QMainWindow):
         self.act_theme = QAction("Tema oscuro", self, checkable=True, toggled=self._toggle_theme)
         tb.addAction(self.act_open)
         tb.addAction(self.act_save)
+        self.act_print = QAction("Imprimir…", self, shortcut=QKeySequence.StandardKey.Print,
+                                 triggered=lambda: self.print_dialog())
+        self.act_preview = QAction("Vista previa…", self, triggered=lambda: self.print_preview())
+        self.act_fit = QAction("Ajustar al papel", self, checkable=True, checked=True)
+        menu = QMenu(self)
+        menu.addActions([self.act_print, self.act_preview])
+        menu.addSeparator()
+        menu.addAction(self.act_fit)
+        self.print_button = QToolButton(text="Imprimir", menu=menu,
+                                        popupMode=QToolButton.ToolButtonPopupMode.MenuButtonPopup)
+        self.print_button.setDefaultAction(self.act_print)
+        self.print_button.setText("Imprimir")
+        tb.addWidget(self.print_button)
+        self.addAction(self.act_print)
         tb.addSeparator()
         tb.addAction(self.act_undo)
         tb.addAction(self.act_redo)
@@ -143,13 +159,15 @@ class MainWindow(QMainWindow):
             self.statusBar().addPermanentWidget(w)
             w.hide()
         self._ocr_worker: OcrWorker | None = None
+        self._print_worker: PrintWorker | None = None
 
     def _update_state(self) -> None:
         has = self.doc is not None
         n = self.doc.page_count if has else 0
         for w in (self.act_zoom_in, self.act_zoom_out, self.zoom_box, self.page_spin,
                   self.act_save, self.act_delete, self.act_rotate, *self.tool_actions.values(),
-                  self.act_ocr, self.act_undo, self.act_redo, self.act_open):
+                  self.act_ocr, self.act_undo, self.act_redo, self.act_open,
+                  self.act_print, self.act_preview):
             w.setEnabled(has or w is self.act_open)
         self.act_undo.setEnabled(has and bool(getattr(self.doc, "can_undo", False)))
         self.act_redo.setEnabled(has and bool(getattr(self.doc, "can_redo", False)))
@@ -160,7 +178,8 @@ class MainWindow(QMainWindow):
         self.page_total.setText(f" / {n} ")
         if self.ocr_busy():  # durante el OCR solo se navega y se hace zoom
             for w in (self.act_save, self.act_delete, self.act_rotate, self.act_ocr, self.act_open,
-                      self.act_undo, self.act_redo, *self.tool_actions.values()):
+                      self.act_undo, self.act_redo, self.act_print, self.act_preview,
+                      *self.tool_actions.values()):
                 w.setEnabled(False)
 
     # ---- archivo -----------------------------------------------------
@@ -285,9 +304,10 @@ class MainWindow(QMainWindow):
         raise ValueError(action)
 
     def closeEvent(self, e):
-        if self.ocr_busy():
-            self._ocr_worker.cancel()
-            self._ocr_worker.wait()
+        for w in (self._ocr_worker, self._print_worker):
+            if w is not None:
+                w.cancel()
+                w.wait()
         if self.doc is not None and getattr(self.doc, "is_modified", False):
             ans = QMessageBox.question(
                 self, "Cambios sin guardar", "Hay cambios sin guardar. ¿Salir de todos modos?")
@@ -365,7 +385,9 @@ class MainWindow(QMainWindow):
 
     # ---- OCR (T-106) -------------------------------------------------
     def ocr_busy(self) -> bool:
-        return getattr(self, "_ocr_worker", None) is not None
+        """Hay un trabajo en segundo plano (OCR o impresión): no se modifica el documento."""
+        return (getattr(self, "_ocr_worker", None) is not None
+                or getattr(self, "_print_worker", None) is not None)
 
     def run_ocr(self, pages: list[int] | None = None, tessdata: str | None = None) -> bool:
         from ..core import ocr as core_ocr
@@ -397,6 +419,11 @@ class MainWindow(QMainWindow):
         return True
 
     def cancel_ocr(self) -> None:
+        if self._print_worker is not None:
+            self._print_worker.cancel()
+            self.ocr_cancel.setEnabled(False)
+            self.statusBar().showMessage("Cancelando impresión…")
+            return
         if self._ocr_worker is not None:
             self._ocr_worker.cancel()
             self.ocr_cancel.setEnabled(False)
@@ -421,6 +448,70 @@ class MainWindow(QMainWindow):
         self.ocr_bar.hide()
         self.ocr_cancel.hide()
         self._refresh(self.viewer.current_page())
+        self.statusBar().showMessage(msg, 8000)
+
+    # ---- impresión (T-205) -------------------------------------------
+    def _print_pages_default(self) -> list[int]:
+        sel = self.thumbs.selected_rows()
+        return sorted(sel) if len(sel) > 1 else list(range(self.doc.page_count))
+
+    def print_dialog(self, printer: QPrinter | None = None, pages: list[int] | None = None) -> bool:
+        """Muestra el diálogo del sistema (si no se pasan páginas) e imprime en segundo plano."""
+        if self.doc is None or self.ocr_busy():
+            return False
+        printer = printer or QPrinter(QPrinter.PrinterMode.HighResolution)
+        if pages is None:
+            sel = self.thumbs.selected_rows()
+            dlg = make_print_dialog(printer, self.doc.page_count, len(sel) > 1, self)
+            if dlg.exec() != dlg.DialogCode.Accepted:
+                return False
+            pages = pages_from_dialog(printer, self.doc.page_count,
+                                      max(0, self.viewer.current_page()), sel)
+        if not pages:
+            return False
+        printer.setDocName(Path(self._path).name if self._path else "PDF Editor")
+        w = PrintWorker(self.doc, printer, pages, self.act_fit.isChecked(), self)
+        w.progress.connect(lambda d, t: self.ocr_bar.setValue(d))
+        w.succeeded.connect(lambda n: self._print_end(f"Enviadas {n} página(s) a la impresora."))
+        w.cancelled.connect(lambda: self._print_end("Impresión cancelada."))
+        w.failed.connect(self._print_failed)
+        self._print_worker = w
+        self._printer = printer  # vive hasta que termine el trabajo
+        self.set_tool(None)
+        self.ocr_bar.setRange(0, len(pages))
+        self.ocr_bar.setValue(0)
+        self.ocr_bar.setFormat("Imprimiendo %v/%m")
+        self.ocr_bar.show()
+        self.ocr_cancel.setText("Cancelar")
+        self.ocr_cancel.setEnabled(True)
+        self.ocr_cancel.show()
+        self._update_state()
+        w.start()
+        return True
+
+    def print_preview(self, pages: list[int] | None = None, exec_dialog: bool = True):
+        if self.doc is None or self.ocr_busy():
+            return None
+        pages = self._print_pages_default() if pages is None else pages
+        dlg = PrintPreviewDialog(self.doc, pages, self.act_fit.isChecked(), self)
+        dlg.fit_box.toggled.connect(self.act_fit.setChecked)
+        if exec_dialog and dlg.exec() == dlg.DialogCode.Accepted:
+            self.print_dialog()
+        return dlg
+
+    def _print_failed(self, msg: str) -> None:
+        self._print_end("Impresión no realizada.")
+        QMessageBox.warning(self, "Impresión no realizada", msg)
+
+    def _print_end(self, msg: str) -> None:
+        w, self._print_worker = self._print_worker, None
+        if w is not None:
+            w.wait()
+            w.deleteLater()
+        self.ocr_bar.hide()
+        self.ocr_cancel.hide()
+        self.ocr_cancel.setText("Cancelar OCR")
+        self._update_state()
         self.statusBar().showMessage(msg, 8000)
 
     def _confirm_edit(self) -> bool:
