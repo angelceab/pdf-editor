@@ -155,7 +155,7 @@ class _ReplaceWord:
                               text=pymupdf.PDF_REDACT_TEXT_REMOVE)
         page.draw_rect(r + (-1, -1, 1, 1), color=None, fill=bg, overlay=True)
         if self.text:
-            fs = _fit_size(self.text, r.width * 1.5, r.height)
+            fs = _fit_size(self.text, r.width, r.height)
             page.insert_text((r.x0, r.y1 - 0.2 * r.height), self.text, fontsize=fs,
                              fontname="helv", color=ink)
         if rot:

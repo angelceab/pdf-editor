@@ -1,6 +1,6 @@
 # PDF Editor — Estado del proyecto
 
-Fase actual: 2. Completadas: T-101, T-102, T-103, T-105, T-107A, formas de T-106. Activa: T-104 (Nexus). Luego: botón OCR T-106 (Pixel), T-107B (Iris).
+Fase actual: 2. T-101..T-107 completadas. Cierre: T-108 (Nexus, activa) → T-109 (Pixel) → T-110 (Iris, release v0.2.0).
 
 ## Roles
 - Atlas: arquitecto/coordinador (TASKS.json, este archivo, interfaces)

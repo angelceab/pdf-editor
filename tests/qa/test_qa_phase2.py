@@ -155,7 +155,6 @@ def _ocr_replace_150(svc, pdf):
     return before, _render(svc, 0), w150
 
 
-@pytest.mark.xfail(strict=True, reason="QA-006 (MEDIO): el texto nuevo sobresale ~4 px a la derecha del bbox OCR")
 def test_ocr_replace_stays_inside_word_bbox(svc, pdf_scanned_text):
     before, after, w = _ocr_replace_150(svc, pdf_scanned_text)
     assert _diff_outside(before, after, w.bbox) == 0
