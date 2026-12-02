@@ -363,7 +363,7 @@
       "id": "T-203",
       "phase": 3,
       "agent": "Nexus",
-      "status": "ACTIVA",
+      "status": "COMPLETADO",
       "goal": "Exportar a Word (.docx) con pdf2docx en segundo plano, con progreso y cancelación; aviso de que el diseño puede variar",
       "files": [
         "src/pdfeditor/core/export_docx.py",
