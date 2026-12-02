@@ -40,6 +40,7 @@ class ThumbnailPanel(QListWidget):
                (None, None), ("insert_blank_before", "Insertar página en blanco antes"),
                ("insert_blank_after", "Insertar página en blanco después"),
                ("insert_from", "Insertar páginas desde PDF…"), (None, None),
+               ("extract", "Extraer a PDF nuevo…"),
                ("delete", "Eliminar"))
 
     def __init__(self, parent=None):

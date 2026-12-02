@@ -73,7 +73,7 @@ def test_context_menu_actions(win, pdf_normal, monkeypatch):
     menu = win.thumbs.build_menu()
     acts = {a.data(): a for a in menu.actions() if a.data()}
     assert set(acts) == {"rotate_left", "rotate_right", "insert_blank_before",
-                         "insert_blank_after", "insert_from", "delete"}
+                         "insert_blank_after", "insert_from", "extract", "delete"}
     w0 = win.doc.page_size(1)
     acts["rotate_right"].trigger()
     assert win.doc.page_size(1) == (w0[1], w0[0])

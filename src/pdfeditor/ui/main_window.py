@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (QApplication, QComboBox, QDockWidget, QFileDialog
                                QListWidgetItem, QMainWindow, QMessageBox, QProgressBar,
                                QMenu, QPushButton, QSpinBox, QToolButton)
 
+from .assemble_dialogs import AssembleWorker, ExtractDialog, MergeDialog, SplitDialog
 from .ocr_runner import OcrWorker
 from .print_dialog import PrintPreviewDialog, PrintWorker, make_print_dialog, pages_from_dialog
 from .properties import PropertiesPanel
@@ -106,6 +107,17 @@ class MainWindow(QMainWindow):
         self.print_button.setText("Imprimir")
         tb.addWidget(self.print_button)
         self.addAction(self.act_print)
+        self.act_merge = QAction("Unir PDFs…", self, triggered=lambda: self.merge_dialog())
+        self.act_split = QAction("Dividir PDF…", self, triggered=lambda: self.split_dialog())
+        self.act_extract = QAction("Extraer páginas…", self, shortcut=QKeySequence("Ctrl+Shift+E"),
+                                   triggered=lambda: self.extract_dialog())
+        pages_menu = QMenu(self)
+        pages_menu.addActions([self.act_merge, self.act_split, self.act_extract])
+        self.pages_button = QToolButton(text="Unir / Dividir", menu=pages_menu,
+                                        popupMode=QToolButton.ToolButtonPopupMode.InstantPopup,
+                                        toolTip="Unir PDFs, dividir o extraer páginas a un PDF nuevo")
+        tb.addWidget(self.pages_button)
+        self.addAction(self.act_extract)
         tb.addSeparator()
         tb.addAction(self.act_undo)
         tb.addAction(self.act_redo)
@@ -160,6 +172,7 @@ class MainWindow(QMainWindow):
             w.hide()
         self._ocr_worker: OcrWorker | None = None
         self._print_worker: PrintWorker | None = None
+        self._assemble_worker: AssembleWorker | None = None
 
     def _update_state(self) -> None:
         has = self.doc is not None
@@ -167,8 +180,9 @@ class MainWindow(QMainWindow):
         for w in (self.act_zoom_in, self.act_zoom_out, self.zoom_box, self.page_spin,
                   self.act_save, self.act_delete, self.act_rotate, *self.tool_actions.values(),
                   self.act_ocr, self.act_undo, self.act_redo, self.act_open,
-                  self.act_print, self.act_preview):
-            w.setEnabled(has or w is self.act_open)
+                  self.act_print, self.act_preview, self.act_split, self.act_extract,
+                  self.act_merge):
+            w.setEnabled(has or w in (self.act_open, self.act_merge))
         self.act_undo.setEnabled(has and bool(getattr(self.doc, "can_undo", False)))
         self.act_redo.setEnabled(has and bool(getattr(self.doc, "can_redo", False)))
         if has and self._path:
@@ -179,6 +193,7 @@ class MainWindow(QMainWindow):
         if self.ocr_busy():  # durante el OCR solo se navega y se hace zoom
             for w in (self.act_save, self.act_delete, self.act_rotate, self.act_ocr, self.act_open,
                       self.act_undo, self.act_redo, self.act_print, self.act_preview,
+                      self.act_merge, self.act_split, self.act_extract,
                       *self.tool_actions.values()):
                 w.setEnabled(False)
 
@@ -285,6 +300,8 @@ class MainWindow(QMainWindow):
         if self.doc is None:
             return False
         rows = rows or ([self.viewer.current_page()] if self.viewer.current_page() >= 0 else [])
+        if action == "extract":
+            return self.extract_dialog(rows) is not None
         if action == "insert_from":
             path, _ = QFileDialog.getOpenFileName(self, "Insertar desde PDF", "",
                                                   "Documentos PDF (*.pdf)")
@@ -308,6 +325,8 @@ class MainWindow(QMainWindow):
             if w is not None:
                 w.cancel()
                 w.wait()
+        if self._assemble_worker is not None:  # breve: copia de páginas, no se interrumpe
+            self._assemble_worker.wait()
         if self.doc is not None and getattr(self.doc, "is_modified", False):
             ans = QMessageBox.question(
                 self, "Cambios sin guardar", "Hay cambios sin guardar. ¿Salir de todos modos?")
@@ -386,8 +405,8 @@ class MainWindow(QMainWindow):
     # ---- OCR (T-106) -------------------------------------------------
     def ocr_busy(self) -> bool:
         """Hay un trabajo en segundo plano (OCR o impresión): no se modifica el documento."""
-        return (getattr(self, "_ocr_worker", None) is not None
-                or getattr(self, "_print_worker", None) is not None)
+        return any(getattr(self, n, None) is not None
+                   for n in ("_ocr_worker", "_print_worker", "_assemble_worker"))
 
     def run_ocr(self, pages: list[int] | None = None, tessdata: str | None = None) -> bool:
         from ..core import ocr as core_ocr
@@ -539,3 +558,52 @@ class MainWindow(QMainWindow):
             return
         self._after_content_edit()
         self.properties.show_annotation(self.annotations.get(ann_id))
+
+    # ---- unir / dividir / extraer (T-204) ----------------------------
+    def _run_dialog(self, dlg, exec_dialog: bool):
+        if exec_dialog and dlg.exec() == dlg.DialogCode.Accepted:
+            self.run_assemble(*dlg.job())
+        return dlg
+
+    def merge_dialog(self, exec_dialog: bool = True):
+        if self.ocr_busy():
+            return None
+        return self._run_dialog(MergeDialog(self.doc, self._path if self.doc else None, self),
+                                exec_dialog)
+
+    def split_dialog(self, exec_dialog: bool = True):
+        if self.doc is None or self.ocr_busy():
+            return None
+        return self._run_dialog(SplitDialog(self.doc, self._path, self), exec_dialog)
+
+    def extract_dialog(self, pages: list[int] | None = None, exec_dialog: bool = True):
+        if self.doc is None or self.ocr_busy():
+            return None
+        pages = self.thumbs.selected_rows() if pages is None else pages
+        return self._run_dialog(ExtractDialog(self.doc, self._path, pages, self), exec_dialog)
+
+    def run_assemble(self, fn, ok_msg: str) -> bool:
+        """Crea los PDFs nuevos en segundo plano; el documento abierto no cambia."""
+        if self.ocr_busy():
+            return False
+        w = AssembleWorker(fn, ok_msg, self)
+        w.succeeded.connect(lambda m: self._assemble_end(m))
+        w.failed.connect(lambda m: (self._assemble_end("No se creó ningún PDF."),
+                                    QMessageBox.warning(self, "No se pudo completar", m)))
+        self._assemble_worker = w
+        self.set_tool(None)
+        self.ocr_bar.setRange(0, 0)
+        self.ocr_bar.setFormat("Creando PDF…")
+        self.ocr_bar.show()
+        self._update_state()
+        w.start()
+        return True
+
+    def _assemble_end(self, msg: str) -> None:
+        w, self._assemble_worker = self._assemble_worker, None
+        if w is not None:
+            w.wait()
+            w.deleteLater()
+        self.ocr_bar.hide()
+        self._update_state()
+        self.statusBar().showMessage(msg, 10000)
