@@ -10,7 +10,11 @@ import shutil
 import sys
 from pathlib import Path
 
-RUNTIME = ["pymupdf", "PySide6_Essentials", "shiboken6"]
+RUNTIME = ["pymupdf", "PySide6_Essentials", "shiboken6",
+           # Exportar a Word (D7): licencias permisivas; se copian sus textos completos.
+           "pdf2docx", "python-docx", "lxml", "opencv-python-headless", "numpy", "fonttools",
+           "typing_extensions"]
+LICENSE_HINTS = ("license", "licence", "copying", "notice", "authors")
 COMMON = Path("/usr/share/common-licenses")
 TEXTS = {"AGPL-3.0.txt": "AGPL-3.0", "LGPL-3.0.txt": "LGPL-3", "GPL-3.0.txt": "GPL-3",
          "Apache-2.0.txt": "Apache-2.0"}
@@ -47,9 +51,23 @@ def main(out: Path) -> None:
     lines.append("- Modelos tessdata_fast eng/spa (carpeta tessdata/): Apache-2.0 (ver Apache-2.0.txt)")
     lines.append("  https://github.com/tesseract-ocr/tessdata_fast")
     lines.append("- PyInstaller bootloader: GPL-2.0 con excepción de bootloader (sin obligaciones sobre el binario)")
+    lines.append("- OpenCV se distribuye sin opencv_videoio_ffmpeg (FFmpeg no se incluye)")
+    lines.append("\nTextos de licencia de cada paquete: THIRD_PARTY_LICENSES.txt")
     lines.append("\nTextos completos: AGPL-3.0.txt, LGPL-3.0.txt, GPL-3.0.txt, Apache-2.0.txt, Python-LICENSE.txt")
     (out / "THIRD_PARTY_NOTICES.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
     shutil.copy(py_lic, out / "Python-LICENSE.txt")
+    texts = []
+    for name in RUNTIME:
+        d = md.distribution(name)
+        for f in d.files or []:
+            fn = f.name.lower()
+            if any(h in fn for h in LICENSE_HINTS) and not fn.endswith((".py", ".pyi", ".pyc")):
+                try:
+                    body = f.locate().read_text(encoding="utf-8", errors="replace")
+                except OSError:
+                    continue
+                texts.append(f"===== {d.metadata['Name']} {d.version}: {f} =====\n{body.strip()}\n")
+    (out / "THIRD_PARTY_LICENSES.txt").write_text("\n".join(texts), encoding="utf-8")
     for dst, src in TEXTS.items():
         p = COMMON / src
         if p.exists():

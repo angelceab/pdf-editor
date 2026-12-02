@@ -26,8 +26,12 @@ EXCLUDE_QT = [
 # Dependencias de prueba/desarrollo: nunca van en el ejecutable.
 EXCLUDE_TEST = [
     "pytest", "pytestqt", "_pytest", "pypdf", "reportlab", "PIL", "cryptography",
-    "tkinter", "unittest", "pydoc", "doctest", "setuptools", "pip", "numpy",
+    "tkinter", "unittest", "pydoc", "doctest", "setuptools", "pip",
+    "fire", "termcolor",  # solo la CLI de pdf2docx
 ]
+# numpy NO se excluye: lo necesita OpenCV, que pdf2docx importa al exportar a Word (D7).
+from PyInstaller.utils.hooks import collect_submodules
+DOCX_IMPORTS = collect_submodules("pdf2docx", filter=lambda m: not m.endswith(".main")) + ["docx"]
 
 if len(glob.glob(str(ROOT / "third_party" / "tessdata" / "*.traineddata"))) < 2:
     raise SystemExit("Faltan modelos OCR: ejecuta python build_scripts/fetch_tessdata.py")
@@ -41,12 +45,14 @@ a = Analysis(
            # Modelos OCR spa/eng (Apache-2.0). Descargar antes con build_scripts/fetch_tessdata.py.
            (str(ROOT / "third_party" / "tessdata" / "*.traineddata"), "tessdata")],
     hiddenimports=["pdfeditor.app", "pdfeditor.core.document", "pdfeditor.core.pages",
-                   "pdfeditor.core.history", "pdfeditor.core.errors"],
+                   "pdfeditor.core.history", "pdfeditor.core.errors"] + DOCX_IMPORTS,
     hookspath=[],
     runtime_hooks=[],
     excludes=EXCLUDE_QT + EXCLUDE_TEST,
     noarchive=False,
 )
+# D7: FFmpeg (LGPL, ~41 MB) viene con OpenCV pero pdf2docx no usa vídeo.
+a.binaries = [b for b in a.binaries if "opencv_videoio_ffmpeg" not in b[0]]
 pyz = PYZ(a.pure)
 exe = EXE(
     pyz, a.scripts, [],

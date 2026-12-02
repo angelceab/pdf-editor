@@ -27,4 +27,11 @@ $q = Start-Process -FilePath $Exe -ArgumentList @("--ocr-smoke", "`"$ocrJson`"")
 if (Test-Path $ocrJson) { Get-Content $ocrJson -Raw | Write-Host }
 if ($q.ExitCode -ne 0) { Write-Error "OCR smoke FALLO (codigo $($q.ExitCode))"; exit 1 }
 Write-Host "OCR OK"
+
+# Exportar a Word (pdf2docx + OpenCV sin FFmpeg)
+$docxJson = Join-Path $work "docx.json"
+$r = Start-Process -FilePath $Exe -ArgumentList @("--docx-smoke", "`"$docxJson`"") -Wait -PassThru -WindowStyle Hidden
+if (Test-Path $docxJson) { Get-Content $docxJson -Raw | Write-Host }
+if ($r.ExitCode -ne 0) { Write-Error "DOCX smoke FALLO (codigo $($r.ExitCode))"; exit 1 }
+Write-Host "DOCX OK"
 exit 0

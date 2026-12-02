@@ -9,6 +9,7 @@ Arranca la ventana real (plataforma offscreen), abre el PDF, renderiza, rota una
 página, guarda como <salida.pdf>, relee la copia y escribe un JSON con el resultado.
 Código de salida 0 = OK.
 
+Modo Word (para QA/CI): PDFEditor --docx-smoke <resultado.json> (exporta texto y tabla con pdf2docx).
 Modo OCR (para QA/CI):  PDFEditor --ocr-smoke <resultado.json>
 Genera en memoria una página solo-imagen con texto conocido, la reconoce con el
 Tesseract integrado de MuPDF y los modelos empaquetados en tessdata/ (sin red).
@@ -61,6 +62,48 @@ def _ocr_smoke(result_path: str) -> int:
                 raise RuntimeError(f"OCR {lang} no reconoció el texto: {txt!r}")
         if res["text_layer_before"]:
             raise RuntimeError("la página de prueba no era solo imagen")
+        res["ok"] = True
+    except BaseException as exc:  # noqa: BLE001
+        res["error"] = f"{type(exc).__name__}: {exc}"
+        res["traceback"] = traceback.format_exc()
+    with open(result_path, "w", encoding="utf-8") as fh:
+        json.dump(res, fh, indent=1, ensure_ascii=False)
+    return 0 if res["ok"] else 1
+
+
+DOCX_ROWS = [["Producto", "Cantidad"], ["Router", "2"], ["Switch", "1"]]
+
+
+def _docx_smoke(result_path: str) -> int:
+    """Exporta a Word un PDF generado en memoria (texto + tabla con bordes) y relee el .docx."""
+    import tempfile
+    res: dict = {"ok": False, "frozen": bool(getattr(sys, "frozen", False))}
+    try:
+        import pymupdf
+        from docx import Document
+        from pdfeditor.core.export_docx import export_docx
+        tmp = tempfile.mkdtemp(prefix="docx_smoke_")
+        src = os.path.join(tmp, "in.pdf")
+        doc = pymupdf.open()
+        pg = doc.new_page()
+        pg.insert_text((72, 80), "Informe numero 2026", fontsize=16)
+        x0, y0, cw, rh = 72, 120, 150, 24
+        for r, row in enumerate(DOCX_ROWS):
+            for c, val in enumerate(row):
+                rect = pymupdf.Rect(x0 + c * cw, y0 + r * rh, x0 + (c + 1) * cw, y0 + (r + 1) * rh)
+                pg.draw_rect(rect, color=(0, 0, 0), width=1)
+                pg.insert_text((rect.x0 + 6, rect.y1 - 7), val, fontsize=11)
+        doc.save(src)
+        doc.close()
+        out = os.path.join(tmp, "out.docx")
+        export_docx(src, out)
+        d = Document(out)
+        res["paragraphs"] = [p.text for p in d.paragraphs if p.text.strip()]
+        res["tables"] = [[[c.text.strip() for c in row.cells] for row in t.rows] for t in d.tables]
+        if not any("2026" in p for p in res["paragraphs"]):
+            raise RuntimeError("falta el texto en el .docx")
+        if DOCX_ROWS not in res["tables"]:
+            raise RuntimeError("la tabla no llegó igual al .docx")
         res["ok"] = True
     except BaseException as exc:  # noqa: BLE001
         res["error"] = f"{type(exc).__name__}: {exc}"
@@ -127,6 +170,8 @@ if __name__ == "__main__":
     _set_tessdata()
     if len(sys.argv) >= 3 and sys.argv[1] == "--ocr-smoke":
         sys.exit(_ocr_smoke(sys.argv[2]))
+    if len(sys.argv) >= 3 and sys.argv[1] == "--docx-smoke":
+        sys.exit(_docx_smoke(sys.argv[2]))
     if len(sys.argv) >= 5 and sys.argv[1] == "--smoke-test":
         sys.exit(_smoke(sys.argv[2], sys.argv[3], sys.argv[4]))
     from pdfeditor.app import main

@@ -13,12 +13,14 @@ if (-not (Test-Path "$venv\Scripts\python.exe")) { python -m venv $venv }
 $py = "$venv\Scripts\python.exe"
 & $py -m pip install --upgrade pip
 # Runtime mínimo (PySide6-Essentials basta: solo se usan QtCore/QtGui/QtWidgets) + PyInstaller.
-& $py -m pip install "PyMuPDF>=1.24,<2" "PySide6-Essentials>=6.6,<7" "pyinstaller>=6"
+& $py -m pip install -r requirements.txt "pyinstaller>=6"
 if ($LASTEXITCODE -ne 0) { throw "pip install falló" }
 
 # Modelos OCR (solo en build; el editor no usa red)
 & $py build_scripts\fetch_tessdata.py
 if ($LASTEXITCODE -ne 0) { throw "fetch_tessdata falló" }
+& $py build_scripts\gen_notices.py
+if ($LASTEXITCODE -ne 0) { throw "gen_notices falló" }
 
 if (Test-Path "dist\PDFEditor") { Remove-Item -Recurse -Force "dist\PDFEditor" }
 if (Test-Path "build\pyi") { Remove-Item -Recurse -Force "build\pyi" }
