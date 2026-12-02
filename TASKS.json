@@ -348,7 +348,7 @@
       "id": "T-202",
       "phase": 3,
       "agent": "Nexus",
-      "status": "ACTIVA",
+      "status": "COMPLETADO",
       "goal": "Comprimir (sin pérdida / media 150 ppp JPEG / fuerte 96 ppp) informando tamaño antes y después; exportar páginas a PNG/JPG con ppp y rango",
       "files": [
         "src/pdfeditor/core/export.py",
