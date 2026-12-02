@@ -24,8 +24,11 @@ OWNER_PWD = "owner123"
 FONT_TEXT = ["Texto con fuente incrustada", "Línea dos: ñandú, acción, 12345"]
 SCAN_TEXT = ["Factura número 2026", "Total a pagar 150 soles", "Hello OCR test"]
 
-# TTF libre disponible en Linux (DejaVu/Liberation) o en Windows (Arial/Calibri).
+# TTF libre incluida en el repo (DejaVu Sans, licencia libre en fonts/DejaVu-LICENSE.txt), igual en
+# Linux y Windows: con Arial, PyMuPDF extrae espacios como U+00A0 y pierde los acentos.
+# Solo para pruebas: no se empaqueta en el ejecutable.
 _FONT_CANDIDATES = [
+    str(Path(__file__).parent / "fonts" / "DejaVuSans.ttf"),
     "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
     "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
     "C:/Windows/Fonts/arial.ttf", "C:/Windows/Fonts/calibri.ttf",

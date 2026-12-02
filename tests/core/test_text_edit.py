@@ -1,4 +1,5 @@
 import hashlib
+from pathlib import Path
 
 import pymupdf
 import pytest
@@ -6,7 +7,7 @@ import pytest
 from pdfeditor.core.document import DocumentService
 from pdfeditor.core.text import delete_span, edit_span, extract_spans
 
-DEJAVU = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+DEJAVU = str(Path(__file__).resolve().parents[1] / "fixtures" / "fonts" / "DejaVuSans.ttf")  # en el repo: igual en Windows
 
 
 @pytest.fixture
