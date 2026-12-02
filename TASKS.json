@@ -291,10 +291,11 @@
       "phase": 2,
       "agent": "Pixel",
       "status": "ACTIVA",
-      "goal": "Usar TextSpan.ocr para elegir replace_ocr_word vs edit_span al reabrir PDFs con OCR",
+      "goal": "Usar TextSpan.ocr para elegir replace_ocr_word vs edit_span al reabrir PDFs con OCR; ocr_runner usa una sola llamada ocr_pages(progress, cancel) y elimina _rollback",
       "files": [
         "src/pdfeditor/ui/text_tool.py",
-        "tests/ui/test_text_tool.py"
+        "tests/ui/test_text_tool.py",
+        "src/pdfeditor/ui/ocr_runner.py"
       ],
       "depends": [
         "T-108"
