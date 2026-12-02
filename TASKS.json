@@ -82,7 +82,7 @@
     {
       "id": "T-006",
       "agent": "Iris",
-      "status": "PENDIENTE_WINDOWS",
+      "status": "COMPLETADO",
       "goal": "QA de fase 1 + build portable PyInstaller y prueba en Windows sin Python",
       "files": [
         "build_scripts/*",
@@ -97,7 +97,7 @@
       ],
       "accept": "Informe con errores clasificados; ejecutable arranca, abre y guarda en Windows limpio; licencias listadas",
       "note": "Informe y build Linux OK; falta ejecutar build/smoke en Windows limpio (workflow listo, no ejecutado). Ver docs/QA_PHASE1.md",
-      "notes": "QA-003 resuelto por Atlas. THIRD_PARTY_NOTICES hecho (licenses/). Falta URL pública del código (AGPL) y prueba en Windows limpio (DESKTOP-U35L4NT o runner GitHub)."
+      "notes": "Validado en GitHub Actions run 46935738471: tests 104 OK en windows-latest, build portable, smoke OK en runner limpio y en contenedor servercore:ltsc2022 sin Python. Código: https://github.com/angelceab/pdf-editor. Zip: release v0.1.0-preview."
     },
     {
       "id": "T-007",

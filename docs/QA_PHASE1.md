@@ -68,3 +68,11 @@ Compatibilidad: AGPL-3.0 (editor) es compatible con LGPL-3.0 (Qt) y con las perm
 ## Revalidación tras d2251dc (Iris)
 - QA-001: CERRADO. Suite 104/104; pruebas de cifrado de la copia en verde, sin xfail.
 - QA-002: CERRADO. 3 rondas abrir/renderizar 500 págs con imágenes/cerrar: 281 MB tras renderizar, 267 MB tras close, estable entre rondas (sin fuga). Tras `malloc_trim(0)` baja a 53 MB: la memoria retenida es del asignador de glibc, no de MuPDF. Pico de 281 MB solo al renderizar las 500 páginas; la UI renderiza únicamente las visibles.
+
+## T-006: validación en Windows (2026-12-02)
+- Run de GitHub Actions 46935738471 (angelceab/pdf-editor): los 3 jobs OK.
+  - build: suite pytest en windows-latest + build PyInstaller onedir + smoke con PATH sin Python.
+  - smoke-fresh-runner: otro runner, solo descomprime el zip y hace smoke (abrir, mostrar, rotar, guardar).
+  - smoke-clean-container: contenedor servercore:ltsc2022 sin Python, smoke OK.
+- Correcciones: measure_open.py portable a Windows; smoke_windows.ps1 en ASCII para PowerShell 5.1.
+- Entrega: release v0.1.0-preview (zip de 57 MB).
