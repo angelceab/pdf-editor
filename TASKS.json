@@ -156,7 +156,7 @@
       "id": "T-101",
       "phase": 2,
       "agent": "Nexus",
-      "status": "ACTIVA",
+      "status": "COMPLETADO",
       "goal": "Modelo de texto: extraer spans (texto, fuente, tamaño, color, bbox) por página en coordenadas PDF",
       "files": [
         "src/pdfeditor/core/text.py",
