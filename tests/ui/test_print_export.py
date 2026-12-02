@@ -126,3 +126,77 @@ def test_preview_dialog_pages_and_fit_toggle(win, qtbot):
     big = win.print_preview(pages=list(range(4)) * 20, exec_dialog=False)
     qtbot.addWidget(big)
     assert len(big.shown_pages) == PREVIEW_LIMIT
+
+
+# ---- diálogos Comprimir / Exportar a imágenes (usan core/export.py, T-202) ----------
+def _run_job(win, qtbot, dlg):
+    dlg.accept()
+    assert dlg.result() == dlg.DialogCode.Accepted, dlg.error.text()
+    assert win.run_assemble(*dlg.job())
+    qtbot.waitUntil(lambda: not win.ocr_busy(), timeout=60000)
+    return win.statusBar().currentMessage()
+
+
+@pytest.fixture
+def win_scan(qtbot, pdf_scanned):
+    w = _Win(DocumentService)
+    qtbot.addWidget(w)
+    w.show()
+    qtbot.waitExposed(w)
+    assert w.open_file(str(pdf_scanned))
+    return w
+
+
+def test_compress_dialog_levels_and_report(win_scan, qtbot, pdf_scanned, tmp_path):
+    before = pdf_scanned.read_bytes()
+    dlg = win_scan.compress_dialog(exec_dialog=False)
+    assert dlg.level() == "media"
+    dlg.level_buttons["fuerte"].setChecked(True)
+    dlg.dest.setText(str(tmp_path / "c.pdf"))
+    msg = _run_job(win_scan, qtbot, dlg)
+    assert "% menos" in msg and (tmp_path / "c.pdf").stat().st_size < len(before)
+    assert pdf_scanned.read_bytes() == before and not win_scan.doc.is_modified
+    dlg = win_scan.compress_dialog(exec_dialog=False)
+    dlg.dest.setText(str(tmp_path / "c.pdf"))  # ya existe: no se sobrescribe sin confirmar
+    dlg.accept()
+    assert dlg.result() != dlg.DialogCode.Accepted and "ya existe" in dlg.error.text()
+
+
+def test_export_images_selection_progress(win, qtbot, tmp_path):
+    win.thumbs.clearSelection()
+    for r in (1, 3):
+        win.thumbs.item(r).setSelected(True)
+    dlg = win.export_images_dialog(exec_dialog=False)
+    assert dlg.ranges.text() == "2,4" and "2 imagen" in dlg.info.text()
+    dlg.fmt.setCurrentIndex(1)
+    dlg.dpi.setValue(72)
+    dlg.folder.setText(str(tmp_path / "img"))
+    seen = []
+    orig = win.run_assemble
+
+    def spy(fn, msg, prog=False):
+        ok = orig(fn, msg, prog)
+        win._assemble_worker.progress.connect(lambda d, t: seen.append((d, t)))
+        return ok
+    win.run_assemble = spy
+    assert "2 imagen" in _run_job(win, qtbot, dlg)
+    files = sorted(p.name for p in (tmp_path / "img").iterdir())
+    assert files == ["pagina_2.jpg", "pagina_4.jpg"]
+    pix = pymupdf.Pixmap(str(tmp_path / "img" / "pagina_2.jpg"))
+    assert (pix.width, pix.height) == (842, 595)  # página horizontal a 72 ppp
+    qtbot.waitUntil(lambda: seen[-1:] == [(2, 2)], timeout=2000)
+
+
+def test_export_images_cancel_cleans_up(win, qtbot, tmp_path):
+    dlg = win.export_images_dialog(pages=[], exec_dialog=False)
+    dlg.dpi.setValue(600)
+    dlg.folder.setText(str(tmp_path / "x"))
+    dlg.accept()
+    fn, msg, prog = dlg.job()
+    assert win.run_assemble(fn, msg, prog)
+    assert win.ocr_cancel.isVisible()
+    win.cancel_ocr()
+    qtbot.waitUntil(lambda: not win.ocr_busy(), timeout=60000)
+    assert "cancelada" in win.statusBar().currentMessage()
+    assert not any((tmp_path / "x").glob("*.png"))
+    assert win.ocr_cancel.text() == "Cancelar OCR"

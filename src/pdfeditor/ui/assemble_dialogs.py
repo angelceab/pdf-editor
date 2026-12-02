@@ -34,20 +34,38 @@ def format_ranges(pages) -> str:
 
 
 class AssembleWorker(QThread):
+    """Ejecuta un trabajo de archivos en segundo plano.
+
+    ok_msg: texto con {n} (n.º de archivos) o función resultado -> texto.
+    with_progress: pasa progress= y cancel= a la función (p. ej. core.export.export_images).
+    """
     succeeded = Signal(str)
     failed = Signal(str)
+    progress = Signal(int, int)
+    cancelled = Signal()
 
-    def __init__(self, fn, ok_msg: str, parent=None):
+    def __init__(self, fn, ok_msg, parent=None, with_progress: bool = False):
         super().__init__(parent)
-        self._fn, self._ok = fn, ok_msg
+        self._fn, self._ok, self._with_progress = fn, ok_msg, with_progress
+        self._cancel = False
+
+    def cancel(self):
+        self._cancel = True
 
     def run(self):
         try:
-            res = self._fn()
+            if self._with_progress:
+                res = self._fn(progress=self.progress.emit, cancel=lambda: self._cancel)
+            else:
+                res = self._fn()
         except Exception as exc:  # ValueError / PdfSaveError / PdfOpenError con mensaje en español
-            self.failed.emit(str(exc))
+            if type(exc).__name__ == "ExportCancelled":
+                self.cancelled.emit()
+            else:
+                self.failed.emit(str(exc))
             return
-        self.succeeded.emit(self._ok.format(n=len(res) if isinstance(res, list) else 1))
+        self.succeeded.emit(self._ok(res) if callable(self._ok)
+                            else self._ok.format(n=len(res) if isinstance(res, list) else 1))
 
 
 class _Snapshot:

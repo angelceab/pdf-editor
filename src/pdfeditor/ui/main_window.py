@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (QApplication, QComboBox, QDockWidget, QFileDialog
                                QMenu, QPushButton, QSpinBox, QToolButton)
 
 from .assemble_dialogs import AssembleWorker, ExtractDialog, MergeDialog, SplitDialog
+from .export_dialogs import CompressDialog, ExportImagesDialog
 from .ocr_runner import OcrWorker
 from .print_dialog import PrintPreviewDialog, PrintWorker, make_print_dialog, pages_from_dialog
 from .properties import PropertiesPanel
@@ -118,6 +119,15 @@ class MainWindow(QMainWindow):
                                         toolTip="Unir PDFs, dividir o extraer páginas a un PDF nuevo")
         tb.addWidget(self.pages_button)
         self.addAction(self.act_extract)
+        self.act_compress = QAction("Comprimir PDF…", self, triggered=lambda: self.compress_dialog())
+        self.act_export_images = QAction("Exportar a imágenes…", self,
+                                         triggered=lambda: self.export_images_dialog())
+        export_menu = QMenu(self)
+        export_menu.addActions([self.act_compress, self.act_export_images])
+        self.export_button = QToolButton(text="Exportar", menu=export_menu,
+                                         popupMode=QToolButton.ToolButtonPopupMode.InstantPopup,
+                                         toolTip="Comprimir o exportar a imágenes (crea archivos nuevos)")
+        tb.addWidget(self.export_button)
         tb.addSeparator()
         tb.addAction(self.act_undo)
         tb.addAction(self.act_redo)
@@ -181,7 +191,7 @@ class MainWindow(QMainWindow):
                   self.act_save, self.act_delete, self.act_rotate, *self.tool_actions.values(),
                   self.act_ocr, self.act_undo, self.act_redo, self.act_open,
                   self.act_print, self.act_preview, self.act_split, self.act_extract,
-                  self.act_merge):
+                  self.act_merge, self.act_compress, self.act_export_images):
             w.setEnabled(has or w in (self.act_open, self.act_merge))
         self.act_undo.setEnabled(has and bool(getattr(self.doc, "can_undo", False)))
         self.act_redo.setEnabled(has and bool(getattr(self.doc, "can_redo", False)))
@@ -194,6 +204,7 @@ class MainWindow(QMainWindow):
             for w in (self.act_save, self.act_delete, self.act_rotate, self.act_ocr, self.act_open,
                       self.act_undo, self.act_redo, self.act_print, self.act_preview,
                       self.act_merge, self.act_split, self.act_extract,
+                      self.act_compress, self.act_export_images,
                       *self.tool_actions.values()):
                 w.setEnabled(False)
 
@@ -325,7 +336,8 @@ class MainWindow(QMainWindow):
             if w is not None:
                 w.cancel()
                 w.wait()
-        if self._assemble_worker is not None:  # breve: copia de páginas, no se interrumpe
+        if self._assemble_worker is not None:
+            self._assemble_worker.cancel()  # solo la exportación a imágenes lo atiende
             self._assemble_worker.wait()
         if self.doc is not None and getattr(self.doc, "is_modified", False):
             ans = QMessageBox.question(
@@ -438,6 +450,11 @@ class MainWindow(QMainWindow):
         return True
 
     def cancel_ocr(self) -> None:
+        if self._assemble_worker is not None:
+            self._assemble_worker.cancel()
+            self.ocr_cancel.setEnabled(False)
+            self.statusBar().showMessage("Cancelando exportación…")
+            return
         if self._print_worker is not None:
             self._print_worker.cancel()
             self.ocr_cancel.setEnabled(False)
@@ -582,19 +599,37 @@ class MainWindow(QMainWindow):
         pages = self.thumbs.selected_rows() if pages is None else pages
         return self._run_dialog(ExtractDialog(self.doc, self._path, pages, self), exec_dialog)
 
-    def run_assemble(self, fn, ok_msg: str) -> bool:
-        """Crea los PDFs nuevos en segundo plano; el documento abierto no cambia."""
+    def compress_dialog(self, exec_dialog: bool = True):
+        if self.doc is None or self.ocr_busy():
+            return None
+        return self._run_dialog(CompressDialog(self.doc, self._path, self), exec_dialog)
+
+    def export_images_dialog(self, pages: list[int] | None = None, exec_dialog: bool = True):
+        if self.doc is None or self.ocr_busy():
+            return None
+        pages = self.thumbs.selected_rows() if pages is None else pages
+        return self._run_dialog(ExportImagesDialog(self.doc, self._path, pages, self), exec_dialog)
+
+    def run_assemble(self, fn, ok_msg, with_progress: bool = False) -> bool:
+        """Crea archivos nuevos en segundo plano; el documento abierto no cambia."""
         if self.ocr_busy():
             return False
-        w = AssembleWorker(fn, ok_msg, self)
+        w = AssembleWorker(fn, ok_msg, self, with_progress=with_progress)
         w.succeeded.connect(lambda m: self._assemble_end(m))
-        w.failed.connect(lambda m: (self._assemble_end("No se creó ningún PDF."),
+        w.failed.connect(lambda m: (self._assemble_end("No se creó ningún archivo."),
                                     QMessageBox.warning(self, "No se pudo completar", m)))
+        w.cancelled.connect(lambda: self._assemble_end(
+            "Exportación cancelada; se borraron los archivos parciales."))
+        w.progress.connect(lambda d, t: (self.ocr_bar.setRange(0, t), self.ocr_bar.setValue(d)))
         self._assemble_worker = w
         self.set_tool(None)
         self.ocr_bar.setRange(0, 0)
-        self.ocr_bar.setFormat("Creando PDF…")
+        self.ocr_bar.setFormat("Exportando %v/%m" if with_progress else "Creando archivo…")
         self.ocr_bar.show()
+        if with_progress:
+            self.ocr_cancel.setText("Cancelar")
+            self.ocr_cancel.setEnabled(True)
+            self.ocr_cancel.show()
         self._update_state()
         w.start()
         return True
@@ -605,5 +640,7 @@ class MainWindow(QMainWindow):
             w.wait()
             w.deleteLater()
         self.ocr_bar.hide()
+        self.ocr_cancel.hide()
+        self.ocr_cancel.setText("Cancelar OCR")
         self._update_state()
         self.statusBar().showMessage(msg, 10000)
