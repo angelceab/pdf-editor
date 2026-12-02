@@ -1,5 +1,5 @@
 {
-  "phase": 2,
+  "phase": 3,
   "tasks": [
     {
       "id": "T-001",
@@ -329,5 +329,124 @@
     "T-108",
     "T-109",
     "T-110"
+  ],
+  "phase3": [
+    {
+      "id": "T-201",
+      "phase": 3,
+      "agent": "Nexus",
+      "status": "ACTIVA",
+      "goal": "Unir varios PDFs, dividir por rangos/cada N páginas y extraer páginas a un PDF nuevo; nunca sobrescribe; conserva marcadores/enlaces cuando sea posible",
+      "files": [
+        "src/pdfeditor/core/assemble.py",
+        "tests/core/test_assemble.py"
+      ],
+      "depends": [],
+      "accept": "Contenido de cada página idéntico al origen (hash de streams); rangos tipo '1-3,5,8-' validados"
+    },
+    {
+      "id": "T-202",
+      "phase": 3,
+      "agent": "Nexus",
+      "status": "EN_ESPERA",
+      "goal": "Comprimir (sin pérdida / media 150 ppp JPEG / fuerte 96 ppp) informando tamaño antes y después; exportar páginas a PNG/JPG con ppp y rango",
+      "files": [
+        "src/pdfeditor/core/export.py",
+        "tests/core/test_export.py"
+      ],
+      "depends": [
+        "T-201"
+      ],
+      "accept": "Compresión sin pérdida no cambia el render; media reduce tamaño en scanned/large; imágenes exportadas con dimensiones correctas"
+    },
+    {
+      "id": "T-203",
+      "phase": 3,
+      "agent": "Nexus",
+      "status": "EN_ESPERA",
+      "goal": "Exportar a Word (.docx) con pdf2docx en segundo plano, con progreso y cancelación; aviso de que el diseño puede variar",
+      "files": [
+        "src/pdfeditor/core/export_docx.py",
+        "tests/core/test_export_docx.py",
+        "requirements.txt"
+      ],
+      "depends": [
+        "T-202",
+        "T-206A"
+      ],
+      "accept": "normal.pdf produce .docx con su texto; sin red; cancelable"
+    },
+    {
+      "id": "T-204",
+      "phase": 3,
+      "agent": "Pixel",
+      "status": "EN_ESPERA",
+      "goal": "Diálogos Unir / Dividir / Extraer (selección múltiple de miniaturas -> Extraer)",
+      "files": [
+        "src/pdfeditor/ui/assemble_dialogs.py",
+        "src/pdfeditor/ui/main_window.py",
+        "tests/ui/test_assemble_dialogs.py"
+      ],
+      "depends": [
+        "T-201"
+      ],
+      "accept": "Flujos completos con pytest-qt; errores de rango claros"
+    },
+    {
+      "id": "T-205",
+      "phase": 3,
+      "agent": "Pixel",
+      "status": "ACTIVA",
+      "goal": "Imprimir (QPrintDialog + vista previa, rango, ajustar a página, render a ppp de impresora, en segundo plano) ya; luego diálogos Comprimir y Exportar (imágenes/Word) cuando estén T-202/T-203",
+      "files": [
+        "src/pdfeditor/ui/print_dialog.py",
+        "src/pdfeditor/ui/export_dialogs.py",
+        "src/pdfeditor/ui/main_window.py",
+        "tests/ui/test_print_export.py"
+      ],
+      "depends": [],
+      "accept": "Impresión a PDF virtual con páginas correctas y orientación respetada; diálogos de export con progreso"
+    },
+    {
+      "id": "T-206A",
+      "phase": 3,
+      "agent": "Iris",
+      "status": "ACTIVA",
+      "goal": "Verificar licencia, tamaño y compatibilidad PyInstaller de pdf2docx (+python-docx, lxml); fixtures fase 3 (PDF con marcadores, varios PDFs para unir)",
+      "files": [
+        "tests/fixtures/*",
+        "docs/QA_PHASE3.md",
+        "licenses/*"
+      ],
+      "depends": [],
+      "accept": "Informe: licencia compatible con AGPL, MB añadidos al portable, build de prueba OK"
+    },
+    {
+      "id": "T-206B",
+      "phase": 3,
+      "agent": "Iris",
+      "status": "EN_ESPERA",
+      "goal": "QA fase 3 + CI Windows + release v0.3.0-preview",
+      "files": [
+        "tests/qa/*",
+        "docs/QA_PHASE3.md"
+      ],
+      "depends": [
+        "T-201",
+        "T-202",
+        "T-203",
+        "T-204",
+        "T-205"
+      ],
+      "accept": "CI completo en verde; release publicada"
+    }
+  ],
+  "order_phase3": [
+    "T-201|T-205(imprimir)|T-206A",
+    "T-202",
+    "T-204",
+    "T-203",
+    "T-205(export)",
+    "T-206B"
   ]
 }

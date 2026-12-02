@@ -1,6 +1,6 @@
 # PDF Editor — Estado del proyecto
 
-Fase actual: 2 VALIDADA 02/12/2026 (176 pruebas Linux; CI Windows run 46950928904 verde incl. contenedor limpio; release v0.2.0-preview). Siguiente: prueba de aceptación de Angel con PDFs reales y elección de alcance fase 3. Equipo en espera.
+Fase actual: 3 (unir/dividir/extraer, comprimir, exportar imágenes y Word, imprimir). Fase 2 validada 02/12/2026 (v0.2.0-preview). Activas: T-201 (Nexus), T-205 imprimir (Pixel), T-206A (Iris).
 
 ## Roles
 - Atlas: arquitecto/coordinador (TASKS.json, este archivo, interfaces)
