@@ -1,6 +1,6 @@
 # PDF Editor — Estado del proyecto
 
-Fase actual: 3. Completadas: T-201, T-202, T-204, T-206A, imprimir y comprimir/exportar imágenes de T-205. Activa: T-203 Word (Nexus). Luego: diálogo Word (Pixel), T-206B (Iris).
+Fase actual: 3. Completadas: T-201, T-202, T-204, T-206A, imprimir y comprimir/exportar imágenes de T-205. T-203 completada. Activas: diálogo Word T-205 (Pixel), T-206B (Iris, incluye exclusión FFmpeg).
 
 ## Roles
 - Atlas: arquitecto/coordinador (TASKS.json, este archivo, interfaces)

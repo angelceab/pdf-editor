@@ -426,7 +426,7 @@
       "id": "T-206B",
       "phase": 3,
       "agent": "Iris",
-      "status": "EN_ESPERA",
+      "status": "ACTIVA",
       "goal": "QA fase 3 + CI Windows + release v0.3.0-preview",
       "files": [
         "tests/qa/*",
