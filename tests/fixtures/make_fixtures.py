@@ -221,6 +221,88 @@ def make_scanned_text(out: Path) -> Path:
     return p
 
 
+# Fase 3: unir/dividir/extraer, comprimir, exportar a imágenes y Word.
+TOC = [[1, "Capítulo 1", 1], [2, "Sección 1.1", 2], [1, "Capítulo 2", 3],
+       [2, "Sección 2.1", 4], [3, "Detalle 2.1.1", 5], [1, "Anexo", 6]]
+WORD_TITLE = "Informe de prueba"
+WORD_PARAS = ["Primer párrafo con acentos: canción, pingüino, año.",
+              "Segundo párrafo para comprobar que el texto llega a Word."]
+WORD_TABLE = [["Producto", "Cantidad", "Precio"], ["Router", "2", "350"], ["Switch", "1", "420"]]
+
+
+def make_bookmarks(out: Path) -> Path:
+    """6 páginas con marcadores en 3 niveles (TOC) y un enlace interno de la página 1 a la 5."""
+    import pymupdf
+    doc = pymupdf.open("pdf", _text_pdf(6, prefix="Marcador pág."))
+    doc.set_toc(TOC)
+    doc[0].insert_link({"kind": pymupdf.LINK_GOTO, "page": 4,
+                        "from": pymupdf.Rect(72, 300, 272, 330)})
+    p = out / "bookmarks.pdf"
+    doc.save(p)
+    return p
+
+
+def make_merge_set(out: Path) -> list[Path]:
+    """Tres PDFs distintos para unir: A4 vertical (3 pág.), carta horizontal (2) y A4 rotada 90° (1)."""
+    import pymupdf
+    a = out / "merge_a.pdf"
+    a.write_bytes(_text_pdf(3, A4, "Documento A pág."))
+    b = out / "merge_b.pdf"
+    b.write_bytes(_text_pdf(2, (letter[1], letter[0]), "Documento B pág."))
+    doc = pymupdf.open("pdf", _text_pdf(1, A4, "Documento C pág."))
+    doc[0].set_rotation(90)
+    c = out / "merge_c.pdf"
+    doc.save(c)
+    return [a, b, c]
+
+
+def make_photos(out: Path) -> Path:
+    """3 páginas con imágenes grandes (Flate, 2480x3508 = A4 a 300 ppp) para comprimir/exportar."""
+    import pymupdf
+    doc = pymupdf.open()
+    w, h = 2480, 3508
+    for i in range(3):
+        img = Image.radial_gradient("L").resize((w, h)).convert("RGB")
+        d = ImageDraw.Draw(img)
+        for k in range(0, w, 160):
+            d.ellipse((k, (k * (i + 2)) % h, k + 300, (k * (i + 2)) % h + 300),
+                      fill=((40 * i) % 255, k % 255, 200 - (k % 200)))
+        buf = io.BytesIO()
+        img.save(buf, "PNG")
+        page = doc.new_page(width=A4[0], height=A4[1])
+        page.insert_image(page.rect, stream=buf.getvalue())
+        page.insert_text((72, 60), f"Foto {i + 1}", fontsize=18)
+    p = out / "photos.pdf"
+    doc.save(p, deflate=True)
+    return p
+
+
+def make_word_layout(out: Path) -> Path:
+    """1 página con título, párrafos, una tabla con bordes y una imagen: para exportar a Word."""
+    from reportlab.lib import colors
+    from reportlab.lib.styles import getSampleStyleSheet
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
+    from reportlab.platypus import Image as RLImage, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+    pdfmetrics.registerFont(TTFont("QAWord", str(find_ttf())))
+    st = getSampleStyleSheet()
+    for k in ("Title", "BodyText"):
+        st[k].fontName = "QAWord"
+    img = Image.new("RGB", (300, 150), (30, 120, 200))
+    ImageDraw.Draw(img).rectangle((40, 40, 260, 110), fill=(250, 200, 0))
+    ib = io.BytesIO()
+    img.save(ib, "PNG")
+    ib.seek(0)
+    t = Table(WORD_TABLE)
+    t.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 1, colors.black),
+                           ("FONTNAME", (0, 0), (-1, -1), "QAWord")]))
+    p = out / "word_layout.pdf"
+    SimpleDocTemplate(str(p), pagesize=A4).build(
+        [Paragraph(WORD_TITLE, st["Title"])] + [Paragraph(x, st["BodyText"]) for x in WORD_PARAS]
+        + [Spacer(1, 12), t, Spacer(1, 12), RLImage(ib, 150, 75)])
+    return p
+
+
 def make_all(out: Path = OUT) -> dict[str, Path]:
     out.mkdir(parents=True, exist_ok=True)
     d1, d2 = make_damaged(out)
@@ -236,6 +318,10 @@ def make_all(out: Path = OUT) -> dict[str, Path]:
         "text_fullfont": make_text_fullfont(out),
         "text_subset": make_text_subset(out),
         "scanned_text": make_scanned_text(out),
+        "bookmarks": make_bookmarks(out),
+        **{p.stem: p for p in make_merge_set(out)},
+        "photos": make_photos(out),
+        "word_layout": make_word_layout(out),
     }
 
 

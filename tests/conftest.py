@@ -37,5 +37,19 @@ pdf_signed = _pdf("signed")
 pdf_text_fullfont = _pdf("text_fullfont")
 pdf_text_subset = _pdf("text_subset")
 pdf_scanned_text = _pdf("scanned_text")
+pdf_bookmarks = _pdf("bookmarks")
+pdf_photos = _pdf("photos")
+pdf_word_layout = _pdf("word_layout")
+
+
+@pytest.fixture
+def pdf_merge_set(pdf_dir: Path) -> list[Path]:
+    return [pdf_dir / f"merge_{k}.pdf" for k in "abc"]
+
+
+TOC = make_fixtures.TOC
+WORD_TITLE = make_fixtures.WORD_TITLE
+WORD_PARAS = make_fixtures.WORD_PARAS
+WORD_TABLE = make_fixtures.WORD_TABLE
 SCAN_TEXT = make_fixtures.SCAN_TEXT
 FONT_TEXT = make_fixtures.FONT_TEXT
