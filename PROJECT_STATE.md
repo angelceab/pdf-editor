@@ -1,6 +1,6 @@
 # PDF Editor — Estado del proyecto
 
-Fase actual: 2 (edición de texto, formas, OCR). Fase 1 VALIDADA 02/12/2026 (GitHub Actions run 46935738471, Windows limpio OK). Tareas activas: T-104 (Nexus), T-105 (Pixel), T-107A (Iris). T-101..T-103 completadas.
+Fase actual: 2. Completadas: T-101, T-102, T-103, T-105, T-107A, formas de T-106. Activa: T-104 (Nexus). Luego: botón OCR T-106 (Pixel), T-107B (Iris).
 
 ## Roles
 - Atlas: arquitecto/coordinador (TASKS.json, este archivo, interfaces)

@@ -216,7 +216,7 @@
       "id": "T-105",
       "phase": 2,
       "agent": "Pixel",
-      "status": "ACTIVA",
+      "status": "COMPLETADO",
       "goal": "Modo edición de texto: selección de spans, editor en línea, panel de propiedades (fuente, tamaño, color), herramienta Agregar texto",
       "files": [
         "src/pdfeditor/ui/text_tool.py",
@@ -233,7 +233,7 @@
       "id": "T-106",
       "phase": 2,
       "agent": "Pixel",
-      "status": "EN_ESPERA",
+      "status": "PARCIAL",
       "goal": "Herramientas de formas y botón OCR con progreso no bloqueante",
       "files": [
         "src/pdfeditor/ui/shapes_tool.py",
@@ -245,13 +245,14 @@
         "T-104",
         "T-105"
       ],
-      "accept": "Dibujar/mover/borrar formas; OCR con barra de progreso y cancelable"
+      "accept": "Dibujar/mover/borrar formas; OCR con barra de progreso y cancelable",
+      "notes": "Formas hechas (faa114b). Falta botón OCR tras T-104 y arreglar desborde de barra a 1280 px (BAJO)."
     },
     {
       "id": "T-107",
       "phase": 2,
       "agent": "Iris",
-      "status": "ACTIVA_PARCIAL",
+      "status": "PARTE_A_COMPLETADA",
       "goal": "QA fase 2 + empaquetar Tesseract y tessdata en el portable + licencias",
       "files": [
         "tests/qa/*",
