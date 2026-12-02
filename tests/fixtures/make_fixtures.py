@@ -8,7 +8,7 @@ import io
 import sys
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 from pypdf import PdfReader, PdfWriter
 from pypdf.generic import (ArrayObject, ByteStringObject, DictionaryObject,
                            NameObject, NumberObject, TextStringObject)
@@ -19,6 +19,25 @@ from reportlab.pdfgen import canvas
 OUT = Path(__file__).parent / "pdfs"
 USER_PWD = "test123"
 OWNER_PWD = "owner123"
+
+# Fase 2: textos conocidos para editar texto y OCR.
+FONT_TEXT = ["Texto con fuente incrustada", "Línea dos: ñandú, acción, 12345"]
+SCAN_TEXT = ["Factura número 2026", "Total a pagar 150 soles", "Hello OCR test"]
+
+# TTF libre disponible en Linux (DejaVu/Liberation) o en Windows (Arial/Calibri).
+_FONT_CANDIDATES = [
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+    "C:/Windows/Fonts/arial.ttf", "C:/Windows/Fonts/calibri.ttf",
+    "/System/Library/Fonts/Supplemental/Arial.ttf",
+]
+
+
+def find_ttf() -> Path:
+    for c in _FONT_CANDIDATES:
+        if Path(c).is_file():
+            return Path(c)
+    raise FileNotFoundError("No hay una fuente TTF del sistema para las fixtures de fase 2")
 
 
 def _text_pdf(pages: int, size=A4, prefix="Página") -> bytes:
@@ -151,6 +170,54 @@ def make_signed(out: Path) -> Path:
     return p
 
 
+def make_text_fullfont(out: Path) -> Path:
+    """1 página con una TTF incrustada COMPLETA (sin subconjunto), vía PyMuPDF."""
+    import pymupdf
+    doc = pymupdf.open()
+    page = doc.new_page(width=A4[0], height=A4[1])
+    page.insert_font(fontname="F1", fontfile=str(find_ttf()))
+    for i, line in enumerate(FONT_TEXT):
+        page.insert_text((72, 100 + 30 * i), line, fontname="F1", fontsize=16)
+    p = out / "text_fullfont.pdf"
+    doc.save(p)
+    return p
+
+
+def make_text_subset(out: Path) -> Path:
+    """1 página con la misma TTF incrustada como SUBCONJUNTO (prefijo ABCDEF+), vía reportlab."""
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
+    pdfmetrics.registerFont(TTFont("QASubset", str(find_ttf())))
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf, pagesize=A4)
+    c.setFont("QASubset", 16)
+    for i, line in enumerate(FONT_TEXT):
+        c.drawString(72, A4[1] - 100 - 30 * i, line)
+    c.showPage()
+    c.save()
+    p = out / "text_subset.pdf"
+    p.write_bytes(buf.getvalue())
+    return p
+
+
+def make_scanned_text(out: Path) -> Path:
+    """1 página solo-imagen (200 ppp, sin capa de texto) con SCAN_TEXT conocido, para OCR."""
+    w, h = 1654, 2339  # A4 a 200 ppp
+    img = Image.new("L", (w, h), 250)
+    d = ImageDraw.Draw(img)
+    font = ImageFont.truetype(str(find_ttf()), 48)
+    for i, line in enumerate(SCAN_TEXT):
+        d.text((160, 200 + 90 * i), line, fill=10, font=font)
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf, pagesize=A4)
+    c.drawImage(ImageReader(img), 0, 0, *A4)
+    c.showPage()
+    c.save()
+    p = out / "scanned_text.pdf"
+    p.write_bytes(buf.getvalue())
+    return p
+
+
 def make_all(out: Path = OUT) -> dict[str, Path]:
     out.mkdir(parents=True, exist_ok=True)
     d1, d2 = make_damaged(out)
@@ -163,6 +230,9 @@ def make_all(out: Path = OUT) -> dict[str, Path]:
         "damaged_truncated": d2,
         "scanned": make_scanned(out),
         "signed": make_signed(out),
+        "text_fullfont": make_text_fullfont(out),
+        "text_subset": make_text_subset(out),
+        "scanned_text": make_scanned_text(out),
     }
 
 

@@ -200,7 +200,7 @@
       "id": "T-104",
       "phase": 2,
       "agent": "Nexus",
-      "status": "EN_ESPERA",
+      "status": "ACTIVA",
       "goal": "OCR offline con Tesseract (spa+eng) vía PyMuPDF: capa de texto invisible; editar texto OCR = cubrir bbox con color de fondo muestreado + insertar texto",
       "files": [
         "src/pdfeditor/core/ocr.py",
@@ -216,7 +216,7 @@
       "id": "T-105",
       "phase": 2,
       "agent": "Pixel",
-      "status": "EN_ESPERA",
+      "status": "ACTIVA",
       "goal": "Modo edición de texto: selección de spans, editor en línea, panel de propiedades (fuente, tamaño, color), herramienta Agregar texto",
       "files": [
         "src/pdfeditor/ui/text_tool.py",
