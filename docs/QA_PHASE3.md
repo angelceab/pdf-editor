@@ -33,3 +33,16 @@ El wheel de OpenCV para Windows trae `opencv_videoio_ffmpeg510_64.dll` (FFmpeg, 
 - `photos.pdf`: 3 páginas con imágenes de 2480x3508 (1,3 MB), para comprimir y exportar a imágenes.
 - `word_layout.pdf`: título, párrafos con acentos, tabla con bordes (`WORD_TABLE`) e imagen.
 - `tests/qa/test_phase3_fixtures.py`: 4/4. Suite completa: 216 passed (Linux).
+
+## Parte B: QA final fase 3 y v0.3.0-preview (Iris)
+- Build: `pdfeditor.spec` incluye pdf2docx y python-docx, quita `opencv_videoio_ffmpeg*` (FFmpeg) y ya no excluye numpy.
+  `gen_notices.py` agrega los paquetes de Word y copia sus textos en `licenses/THIRD_PARTY_LICENSES.txt`.
+  `build_windows.ps1` instala `requirements.txt` y regenera los avisos.
+- Nuevo `PDFEditor --docx-smoke out.json` (texto + tabla a Word dentro del binario), ejecutado por `smoke_windows.ps1`.
+- `tests/qa/test_qa_phase3.py` (7): unir conserva tamaño, rotación y render de las 6 páginas; extraer conserva
+  marcadores y enlaces; dividir cubre cada página una vez; comprimir sin pérdida deja el render idéntico,
+  media y fuerte reducen `photos.pdf` y el original no cambia; imágenes PNG/JPG con dimensiones exactas;
+  Word con párrafos, tabla exacta e imagen.
+- Suite completa Linux: 239 passed, 1 skipped (binario no construido), 5 corridas seguidas sin fallos.
+  No se reprodujo el fallo intermitente que vio Pixel.
+- Pendiente: probar la impresión con una impresora física en Windows (la hace Angel).
